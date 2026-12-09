@@ -1,10 +1,5 @@
 <template>
   <div class="flex h-full flex-col">
-    <p class="mb-2 px-1 text-[12px] leading-relaxed text-faint">
-      Todos os commits do vault (tarefas, config, assets), do mais recente ao mais antigo.
-      Clique num commit de tarefa para abri-la no diff daquele commit.
-    </p>
-
     <div class="thin-scroll flex-1 overflow-y-auto pr-1">
       <div v-if="error" class="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-[12px] text-red-300">
         {{ error }}

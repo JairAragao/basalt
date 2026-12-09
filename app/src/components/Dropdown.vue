@@ -56,6 +56,8 @@
 <script>
 export default {
   name: 'Dropdown',
+  // sem declarar, o 'input' nativo da caixa de busca borbulha pro @input do pai
+  emits: ['input'],
   props: {
     value: { default: null },
     options: { type: Array, default: () => [] },

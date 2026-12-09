@@ -36,7 +36,7 @@ and every change becomes a descriptive git commit, automatically.
   a form (local `.env`), execution with a **live log**. E.g. a Notion importer.
 - **Images in the card body** — paste (Ctrl+V), drag-and-drop or use `/image`; the file is
   uploaded to the vault (`assets/`), referenced in the `.md` (`![](…)`) and rendered inline.
-- **Kanban + table view** — macro groups × stages, drag and drop, per-property sorting,
+- **Kanban + timeline** — macro groups × stages, drag and drop, per-property sorting,
   editable filters, colored columns. Stages can be renamed/recolored/added inline on the board.
 - **Notion-style peek** — side / center / full modes, rich-text body editor (TipTap) with
   slash commands, selection toolbar and full markdown round-trip.
@@ -48,8 +48,9 @@ and every change becomes a descriptive git commit, automatically.
   assign tasks with a `user`-typed property. Still no login — identity comes from git.
 - **Pull notifications** — after a pull, commits by other authors touching tasks you are
   responsible for become local notifications.
-- **Reports dashboard** *(new in 0.5.0)* — created / completed / open counts, average lead
-  time, a created×completed time series, and breakdowns by user and by any enum property.
+- **Dashboard** — fixed overview: open, incoming, outgoing, backlog balance, overdue and
+  lead time (compared with the previous period), incoming×outgoing chart, snapshot by
+  status and stage, milestone summary, overdue/stale tasks and open tasks per assignee.
   Aggregated entirely client-side.
 - **Completion semantics** *(new in 0.5.0)* — mark one status group as the "done" group;
   the engine stamps `completed_at` / `completed_by` automatically when a task crosses into

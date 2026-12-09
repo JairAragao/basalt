@@ -146,7 +146,7 @@
                     />
                     <!-- enum/multiselect/user: select editável (renomear/cor/excluir/criar opção) -->
                     <PropSelect
-                      v-else-if="field.type === 'enum' || field.type === 'multiselect' || field.type === 'user'"
+                      v-else-if="field.type === 'enum' || field.type === 'multiselect' || field.type === 'user' || field.type === 'milestone'"
                       :value="model[field.name]"
                       :type="field.type"
                       :multiple="field.multiple === true"
@@ -177,16 +177,7 @@
                     />
                     <!-- boolean: toggle Sim/Não (aceita boolean E 'true' string do YAML) -->
                     <div v-else-if="field.type === 'boolean'" class="flex items-center gap-2">
-                      <button
-                        type="button"
-                        role="switch"
-                        :aria-checked="boolTrue(model[field.name])"
-                        class="relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full transition-colors"
-                        :class="boolTrue(model[field.name]) ? 'bg-accent' : 'bg-ink-600'"
-                        @click="model[field.name] = !boolTrue(model[field.name])"
-                      >
-                        <span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" :class="boolTrue(model[field.name]) ? 'translate-x-[18px]' : 'translate-x-0.5'"></span>
-                      </button>
+                      <Toggle :model-value="boolTrue(model[field.name])" @update:model-value="(v) => (model[field.name] = v)" />
                       <span class="text-[12px] text-faint">{{ boolTrue(model[field.name]) ? 'Sim' : 'Não' }}</span>
                     </div>
                     <input v-else v-model="model[field.name]" class="field" :placeholder="field.label || field.name" />
@@ -327,11 +318,12 @@
 </template>
 
 <script>
-import { defineAsyncComponent } from 'vue';
+import { defineAsyncComponent, unref } from 'vue';
 import { getTask, createTask, updateTask, uploadAsset, saveProperties, saveStatus, syncPull } from '../api';
 import { processImage } from '../image';
 import Dropdown from './Dropdown.vue';
 import DatePicker from './DatePicker.vue';
+import Toggle from './Toggle.vue';
 import PropSelect from './PropSelect.vue';
 import StatusSelect from './StatusSelect.vue';
 import CardHistory from './CardHistory.vue';
@@ -349,7 +341,8 @@ const MODE_KEY = 'basalt.peekMode';
 
 export default {
   name: 'TaskPeek',
-  components: { Dropdown, DatePicker, PropSelect, StatusSelect, CardHistory, CardComments, BodyEditor, EmojiPicker },
+  components: { Dropdown, DatePicker, Toggle, PropSelect, StatusSelect, CardHistory, CardComments, BodyEditor, EmojiPicker },
+  inject: { injectedMilestones: { from: 'basaltMilestones', default: null } },
   props: {
     open: { type: Boolean, default: false },
     config: { type: Object, required: true },
@@ -393,6 +386,7 @@ export default {
         { value: 'enum', label: 'Seleção' },
         { value: 'multiselect', label: 'Seleção múltipla' },
         { value: 'user', label: 'Usuário' },
+        { value: 'milestone', label: 'Milestone' },
         { value: 'int', label: 'Número' },
         { value: 'boolean', label: 'Sim/Não' },
         { value: 'datetime', label: 'Data' },
@@ -485,6 +479,9 @@ export default {
     // propriedades type 'user' usam o roster do time como opções (id → nome)
     userOptions() {
       return (this.users || []).map((u) => ({ value: u.id, label: u.nome || u.id }));
+    },
+    milestoneOptions() {
+      return (unref(this.injectedMilestones) || []).map((m) => ({ value: m.id, label: m.titulo || m.id }));
     },
     // ── visibilidade por propriedade (hidden no schema) + revelar temporário ──
     // 'hidden' é flag da propriedade no schema (vale p/ TODAS as tarefas).
@@ -950,6 +947,7 @@ export default {
     // ── opções de select/multiselect (CRUD inline, migra todas as tarefas) ──
     optionsForSelect(field) {
       if (field.type === 'user') return this.userOptions; // [{value,label}] do roster
+      if (field.type === 'milestone') return this.milestoneOptions;
       return field.options || []; // strings
     },
     // Array mista (string | {value,color}) pro PUT — o write é full-replace, então

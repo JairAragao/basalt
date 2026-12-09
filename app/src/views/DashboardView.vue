@@ -1,183 +1,265 @@
 <template>
   <div class="thin-scroll h-full overflow-y-auto">
-    <div class="mx-auto max-w-[1200px] p-5">
-      <div class="mb-4 flex flex-wrap items-center gap-2">
-        <h1 class="text-[15px] font-medium text-txt">Dashboard</h1>
+    <div class="mx-auto max-w-[1320px] space-y-4 p-5">
+      <!-- período -->
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-[12.5px] text-faint">
+          {{ fmt(o.period.from) }} a {{ fmt(o.period.to) }}
+          <span class="text-faint/70">· comparando com {{ fmt(o.period.prevFrom) }} a {{ fmt(o.period.prevTo) }}</span>
+        </span>
         <div class="flex-1"></div>
-        <Dropdown :value="rangeMode" :options="rangeOptions" class="w-44" @input="setRangeMode" />
-        <DateRangePicker
-          v-if="rangeMode === 'custom'"
-          class="w-60"
-          :from="customFrom"
-          :to="customTo"
-          @change="onCustomRange"
-        />
-        <template v-if="!editing">
+        <div class="flex rounded-md border border-ink-500 p-0.5">
           <button
-            class="flex h-8 items-center gap-1.5 rounded-md border border-ink-500 px-3 text-[13px] text-muted transition-colors hover:text-txt"
-            @click="enterEdit"
-          >
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4"><path d="M4 13.5V16h2.5l7-7L11 6.5l-7 7ZM12.5 5l1.2-1.2a1.2 1.2 0 0 1 1.7 0l.8.8a1.2 1.2 0 0 1 0 1.7L15 7.5 12.5 5Z" stroke-linejoin="round"/></svg>
-            Editar
-          </button>
-        </template>
-        <template v-else>
-          <button class="flex h-8 items-center gap-1.5 rounded-md border border-ink-500 px-3 text-[13px] text-muted hover:text-txt" @click="openBuilder(null)">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" class="h-4 w-4"><path d="M10 4v12M4 10h12" stroke-linecap="round"/></svg>
-            Gráfico
-          </button>
-          <button class="h-8 rounded-md px-3 text-[13px] text-muted hover:bg-ink-700" :disabled="saving" @click="cancelEdit">Cancelar</button>
-          <button class="flex h-8 items-center rounded-md bg-accent px-3 text-[13px] font-medium text-ink-900 hover:brightness-110 disabled:opacity-50" :disabled="saving" @click="applyEdit">
-            {{ saving ? 'Salvando…' : 'Salvar' }}
-          </button>
-        </template>
+            v-for="r in quickRanges"
+            :key="r.value"
+            type="button"
+            class="rounded px-2.5 py-1 text-[12px] transition-colors"
+            :class="rangeMode === r.value ? 'bg-ink-600 text-txt' : 'text-faint hover:text-muted'"
+            @click="setRangeMode(r.value)"
+          >{{ r.label }}</button>
+        </div>
+        <DateRangePicker v-if="rangeMode === 'custom'" class="w-60" :from="customFrom" :to="customTo" @change="onCustomRange" />
       </div>
 
-      <div v-if="editing" class="mb-3 flex items-center gap-2 rounded-md border border-accent/30 bg-accent/10 px-3 py-1.5 text-[12px] text-muted">
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 flex-shrink-0 text-accent"><path d="M10 6.5v4M10 13.5h.01" stroke-linecap="round"/><circle cx="10" cy="10" r="7"/></svg>
-        Modo edição — arraste pela alça p/ reordenar, puxe a borda direita p/ redimensionar. Salve para versionar no git.
-      </div>
-
-      <div v-if="!doneConfigured && charts.length" class="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-accent/40 bg-accent/10 p-3 text-[12px] text-muted">
-        <span>Sem grupo de conclusão definido — “finalizadas”, “em aberto” e lead time ficam sem dado. Ajuste em Configurações &gt; Status.</span>
+      <div v-if="!doneConfigured" class="flex flex-wrap items-center gap-3 rounded-lg border border-accent/40 bg-accent/10 p-3 text-[12px] text-muted">
+        <span>Sem grupo de conclusão definido: saídas, lead time e progresso ficam zerados. Ajuste em Configurações &gt; Status.</span>
         <button class="rounded-md bg-accent px-2.5 py-1 font-medium text-ink-900 hover:brightness-110" @click="$emit('open-settings')">Abrir</button>
       </div>
 
-      <div v-if="loadFailed" class="grid place-items-center rounded-lg border border-red-500/40 bg-red-500/10 py-16 text-center">
-        <div class="max-w-sm">
-          <div class="text-[14px] font-medium text-red-300">Não foi possível carregar o dashboard.</div>
-          <div class="mt-1 text-[12px] text-faint">O servidor pode estar fora. Tente de novo — nada foi alterado.</div>
-          <button class="mt-4 rounded-md border border-ink-500 px-3.5 py-1.5 text-[13px] text-muted hover:text-txt" @click="loadDashboard">Tentar de novo</button>
-        </div>
-      </div>
-
-      <!-- vazio: onboarding -->
-      <div v-else-if="!charts.length" class="grid place-items-center rounded-lg border border-ink-500 bg-ink-850 py-16 text-center">
-        <div class="max-w-sm">
-          <div class="text-[14px] font-medium text-muted">Nenhum gráfico ainda.</div>
-          <div class="mt-1 text-[12px] text-faint">Monte um dashboard com os gráficos que quiser — fica salvo no vault e versionado no git.</div>
-          <div class="mt-4 flex justify-center gap-2">
-            <button class="rounded-md bg-accent px-3.5 py-1.5 text-[13px] font-medium text-ink-900 hover:brightness-110" @click="enterEditAndAdd">Criar gráfico</button>
-            <button class="rounded-md border border-ink-500 px-3.5 py-1.5 text-[13px] text-muted hover:text-txt" @click="useDefaultTemplate">Usar modelo padrão</button>
+      <!-- KPIs -->
+      <div class="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+        <div v-for="k in kpis" :key="k.label" class="dash-card flex flex-col gap-1 !py-3.5">
+          <div class="flex items-center gap-1.5 text-[11.5px] font-medium text-faint">
+            <span class="h-1.5 w-1.5 rounded-full" :style="{ background: k.dot }"></span>{{ k.label }}
           </div>
+          <div class="text-[26px] font-semibold leading-tight tabular-nums" :class="k.valueClass || 'text-txt'">{{ k.value }}</div>
+          <div class="truncate text-[11.5px]" :class="k.subClass || 'text-faint'" :title="k.sub">{{ k.sub }}</div>
         </div>
       </div>
 
-      <!-- grade de gráficos (draggable sempre montado; desabilitado fora da edição) -->
-      <draggable
-        v-else
-        v-model="charts"
-        tag="div"
-        class="dash-grid"
-        item-key="id"
-        handle=".chart-drag"
-        :disabled="!editing"
-        :animation="150"
-        ghost-class="chart-ghost"
-      >
-        <template #item="{ element: c }">
-          <div class="dash-cell" :style="cellStyle(c)">
-            <ChartCard :chart="c" :data="renderOf(c)" :color="accentColor">
-              <template v-if="editing" #actions>
-                <span class="chart-drag cursor-grab text-faint hover:text-muted" title="Arraste para reordenar">
-                  <svg viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><circle cx="7" cy="5" r="1.3"/><circle cx="7" cy="10" r="1.3"/><circle cx="7" cy="15" r="1.3"/><circle cx="13" cy="5" r="1.3"/><circle cx="13" cy="10" r="1.3"/><circle cx="13" cy="15" r="1.3"/></svg>
-                </span>
-                <button class="icon-btn h-6 w-6" title="Editar" @click="openBuilder(c)">
-                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="h-3.5 w-3.5"><path d="M4 13.5V16h2.5l7-7L11 6.5l-7 7ZM12.5 5l1.2-1.2a1.2 1.2 0 0 1 1.7 0l.8.8a1.2 1.2 0 0 1 0 1.7L15 7.5 12.5 5Z" stroke-linejoin="round"/></svg>
-                </button>
-                <button class="icon-btn h-6 w-6 hover:!text-red-300" title="Remover" @click="removeChart(c)">
-                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" class="h-3.5 w-3.5"><path d="M6 6l8 8M14 6l-8 8" stroke-linecap="round"/></svg>
-                </button>
-              </template>
-            </ChartCard>
-            <!-- alça de redimensionamento (borda direita) -->
+      <div class="grid gap-4 xl:grid-cols-3">
+        <!-- fluxo -->
+        <section class="dash-card xl:col-span-2">
+          <header class="dash-head">
+            <h2>Entradas e saídas</h2>
+            <span class="text-faint">por {{ bucketLabel }}</span>
+            <div class="flex-1"></div>
+            <span class="legend"><i class="bg-sky-400/80"></i>Entradas {{ o.kpis.created }}</span>
+            <span class="legend"><i class="bg-emerald-400/80"></i>Saídas {{ o.kpis.completed }}</span>
+          </header>
+          <div class="relative mt-3 flex h-48 items-end gap-[3px] border-b border-ink-500/70 pb-px">
             <div
-              v-if="editing"
-              class="chart-resize"
-              title="Arraste para redimensionar"
-              @mousedown.prevent="startResize(c, $event)"
-            ></div>
+              v-for="(l, i) in o.flow.labels"
+              :key="l"
+              class="group/b relative flex h-full flex-1 items-end justify-center gap-px rounded-sm hover:bg-ink-700/40"
+              :title="flowTip(i)"
+            >
+              <div class="w-1/2 max-w-[14px] rounded-t-sm bg-sky-400/80 transition-[height]" :style="{ height: barH(o.flow.in[i]) }"></div>
+              <div class="w-1/2 max-w-[14px] rounded-t-sm bg-emerald-400/80 transition-[height]" :style="{ height: barH(o.flow.out[i]) }"></div>
+            </div>
+            <div v-if="!flowMax" class="absolute inset-0 grid place-items-center text-[12.5px] text-faint">Sem movimento no período.</div>
           </div>
-        </template>
-      </draggable>
-    </div>
+          <div class="mt-1.5 flex gap-[3px]">
+            <div v-for="(l, i) in o.flow.labels" :key="'x' + l" class="flex-1 overflow-visible whitespace-nowrap text-center text-[10.5px] text-faint">
+              {{ i % labelEvery === 0 ? tickLabel(l) : '' }}
+            </div>
+          </div>
+        </section>
 
-    <ChartBuilder
-      v-if="builderOpen"
-      :chart="builderChart"
-      :schema="schema"
-      @save="onBuilderSave"
-      @cancel="builderOpen = false"
-    />
+        <!-- milestones -->
+        <section class="dash-card flex flex-col">
+          <header class="dash-head">
+            <h2>Milestones</h2>
+            <div class="flex-1"></div>
+            <button class="text-[12px] text-faint hover:text-accent" @click="$emit('open-milestone', null)">ver todos</button>
+          </header>
+          <div class="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div class="mini-stat"><b>{{ o.milestones.active }}</b><span>ativos</span></div>
+            <div class="mini-stat" :class="o.milestones.overdue ? '!border-red-500/40 !bg-red-500/10' : ''"><b :class="o.milestones.overdue ? 'text-red-300' : ''">{{ o.milestones.overdue }}</b><span>atrasados</span></div>
+            <div class="mini-stat"><b>{{ o.milestones.concluded }}</b><span>concluídos</span></div>
+          </div>
+          <div v-if="!o.milestones.rows.length" class="grid flex-1 place-items-center py-6 text-center text-[12.5px] text-faint">
+            Nenhum milestone ativo.
+          </div>
+          <div v-else class="thin-scroll -mx-1 mt-3 max-h-56 flex-1 space-y-0.5 overflow-y-auto px-1">
+            <button
+              v-for="r in o.milestones.rows"
+              :key="r.milestone.id"
+              type="button"
+              class="block w-full rounded-md px-2 py-1.5 text-left hover:bg-ink-700/60"
+              @click="$emit('open-milestone', r.milestone.id)"
+            >
+              <div class="flex items-center gap-2">
+                <span class="h-2.5 w-2.5 flex-shrink-0 rounded-sm" :style="{ background: msColor(r.milestone) }"></span>
+                <span class="min-w-0 flex-1 truncate text-[13px] text-txt">{{ r.milestone.titulo }}</span>
+                <span class="flex-shrink-0 rounded px-1.5 text-[11px]" :class="deadlineClass(r)">{{ deadlineText(r) }}</span>
+              </div>
+              <div class="mt-1.5 flex items-center gap-2 pl-[18px]">
+                <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-ink-600">
+                  <div class="h-full rounded-full" :style="{ width: r.pct + '%', background: msColor(r.milestone) }"></div>
+                </div>
+                <span class="w-9 flex-shrink-0 text-right text-[11px] tabular-nums text-muted">{{ r.pct }}%</span>
+                <span class="w-11 flex-shrink-0 text-right text-[11px] tabular-nums text-faint">{{ r.done }}/{{ r.total }}</span>
+              </div>
+              <div v-if="r.lateTasks" class="mt-0.5 pl-[18px] text-[11px] text-red-300">{{ r.lateTasks }} tarefa(s) com prazo vencido</div>
+            </button>
+          </div>
+          <div class="mt-2 border-t border-ink-500/60 pt-2 text-[11.5px] text-faint">{{ o.milestones.openWithout }} tarefa(s) abertas sem milestone</div>
+        </section>
+      </div>
+
+      <div class="grid gap-4 xl:grid-cols-3">
+        <!-- status × etapa -->
+        <section class="dash-card xl:col-span-2">
+          <header class="dash-head">
+            <h2>Por status e etapa</h2>
+            <span class="text-faint">retrato de agora · {{ tasks.length }} tarefas</span>
+          </header>
+          <div class="mt-3 space-y-4">
+            <div v-for="g in o.byGroup" :key="g.id">
+              <div class="flex items-baseline gap-2">
+                <span class="h-2 w-2 rounded-full" :style="{ background: g.color }"></span>
+                <span class="text-[13px] font-medium text-txt">{{ g.label }}</span>
+                <span v-if="g.done" class="text-[11px] text-faint">acumulado</span>
+                <div class="flex-1"></div>
+                <span class="text-[15px] font-semibold tabular-nums text-txt">{{ g.count }}</span>
+                <span class="w-10 text-right text-[11px] tabular-nums text-faint">{{ pctOf(g.count, tasks.length) }}%</span>
+              </div>
+              <div class="mt-1.5 flex h-2 overflow-hidden rounded-full bg-ink-700">
+                <div
+                  v-for="s in g.stages"
+                  :key="s.id"
+                  class="h-full border-r border-ink-850 last:border-r-0"
+                  :style="{ width: pctOf(s.count, g.count) + '%', background: s.color }"
+                  :title="`${s.label}: ${s.count}`"
+                ></div>
+              </div>
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                <span
+                  v-for="s in g.stages"
+                  :key="'c' + s.id"
+                  class="flex items-center gap-1.5 rounded-md border border-ink-500/70 bg-ink-800/60 px-2 py-0.5 text-[11.5px]"
+                  :class="s.count ? 'text-muted' : 'text-faint/60'"
+                >
+                  <span class="h-1.5 w-1.5 rounded-full" :style="{ background: s.color }"></span>
+                  {{ s.label }}
+                  <b class="font-semibold tabular-nums" :class="s.count ? 'text-txt' : ''">{{ s.count }}</b>
+                  <span v-if="s.overdue" class="text-red-300" :title="s.overdue + ' com prazo vencido'">· {{ s.overdue }}!</span>
+                </span>
+              </div>
+            </div>
+            <div v-if="o.orphan" class="text-[11.5px] text-faint">{{ o.orphan }} tarefa(s) com status fora do board.</div>
+          </div>
+        </section>
+
+        <!-- atenção -->
+        <section class="dash-card flex flex-col">
+          <header class="dash-head">
+            <h2>Precisa de atenção</h2>
+          </header>
+          <div class="mt-3 flex rounded-md border border-ink-500 p-0.5 text-[12px]">
+            <button type="button" class="flex-1 rounded px-2 py-1" :class="tab === 'overdue' ? 'bg-ink-600 text-txt' : 'text-faint hover:text-muted'" @click="tab = 'overdue'">
+              Atrasadas <span :class="o.kpis.overdue ? 'text-red-300' : ''">{{ o.kpis.overdue }}</span>
+            </button>
+            <button type="button" class="flex-1 rounded px-2 py-1" :class="tab === 'stale' ? 'bg-ink-600 text-txt' : 'text-faint hover:text-muted'" @click="tab = 'stale'">
+              Paradas +{{ o.staleDays }}d <span>{{ o.kpis.stale }}</span>
+            </button>
+          </div>
+          <div v-if="tab === 'overdue' && !o.deadlineKey" class="grid flex-1 place-items-center py-6 text-center text-[12.5px] text-faint">
+            Nenhuma propriedade de prazo (data) no schema.
+          </div>
+          <div v-else-if="!attention.length" class="grid flex-1 place-items-center py-6 text-center text-[12.5px] text-faint">
+            {{ tab === 'overdue' ? 'Nada atrasado.' : 'Nada parado.' }}
+          </div>
+          <div v-else class="thin-scroll -mx-1 mt-2 max-h-72 flex-1 overflow-y-auto px-1">
+            <button
+              v-for="r in attention"
+              :key="r.task.id"
+              type="button"
+              class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-ink-700/60"
+              @click="$emit('open', r.task)"
+            >
+              <span class="h-2 w-2 flex-shrink-0 rounded-full" :style="{ background: stageColor(r.task) }" :title="r.task[statusKey]"></span>
+              <span class="min-w-0 flex-1 truncate text-[12.5px] text-muted">{{ taskTitle(r.task) }}</span>
+              <span class="flex-shrink-0 text-[11px] tabular-nums" :class="tab === 'overdue' ? 'text-red-300' : 'text-amber-300/90'">
+                {{ tab === 'overdue' ? r.late + 'd' : r.idle + 'd' }}
+              </span>
+            </button>
+          </div>
+          <div class="mt-2 border-t border-ink-500/60 pt-2 text-[11.5px] text-faint">
+            {{ tab === 'overdue' ? `${o.kpis.dueSoon} vencem nos próximos 7 dias` : 'sem edição há mais de ' + o.staleDays + ' dias' }}
+          </div>
+        </section>
+      </div>
+
+      <!-- responsáveis -->
+      <section v-if="o.byUser && o.byUser.length" class="dash-card">
+        <header class="dash-head">
+          <h2>Abertas por responsável</h2>
+          <div class="flex-1"></div>
+          <span class="legend"><i class="bg-muted/70"></i>abertas</span>
+          <span class="legend"><i class="bg-red-400"></i>atrasadas</span>
+        </header>
+        <div class="mt-3 grid gap-x-8 gap-y-2 md:grid-cols-2 xl:grid-cols-3">
+          <div v-for="u in o.byUser" :key="u.id" class="flex items-center gap-2">
+            <span class="w-32 flex-shrink-0 truncate text-[12.5px]" :class="u.id ? 'text-muted' : 'italic text-faint'">{{ u.name }}</span>
+            <div class="flex h-2 flex-1 overflow-hidden rounded-full bg-ink-700">
+              <div class="h-full bg-red-400" :style="{ width: pctOf(u.overdue, userMax) + '%' }"></div>
+              <div class="h-full bg-muted/60" :style="{ width: pctOf(u.open - u.overdue, userMax) + '%' }"></div>
+            </div>
+            <span class="w-8 text-right text-[12px] font-semibold tabular-nums text-txt">{{ u.open }}</span>
+            <span class="w-8 text-right text-[11px] tabular-nums" :class="u.overdue ? 'text-red-300' : 'text-faint/50'">{{ u.overdue }}</span>
+          </div>
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 
 <script>
-import Dropdown from '../components/Dropdown.vue';
+import { unref } from 'vue';
 import DateRangePicker from '../components/DateRangePicker.vue';
-import ChartCard from '../components/ChartCard.vue';
-import ChartBuilder from '../components/ChartBuilder.vue';
-import draggable from 'vuedraggable';
-import { computeChart, dayKey } from '../reports';
-import { getDashboard, saveDashboard } from '../api';
-import { PALETTE, DEFAULT_COLOR, colorFor } from '../palette';
+import { buildOverview, dayKey, deadlineKeyOf } from '../reports';
+import { statusMeta } from '../milestones';
 
 const rangeKey = 'basalt.dashRange';
 const rangeModes = ['7', '30', '90', '365', 'all', 'custom'];
-const accentColor = PALETTE.find((p) => p.name === 'Âmbar').value;
-
-// id local com componente temporal — contador puro colidia com ids já salvos
-// após reload (remover/editar atingia o gráfico errado).
-let _seq = 0;
-function localId() { _seq += 1; return `c_${Date.now().toString(36)}_${_seq}`; }
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 export default {
   name: 'DashboardView',
-  components: { Dropdown, DateRangePicker, ChartCard, ChartBuilder, draggable },
+  components: { DateRangePicker },
+  inject: { injectedMilestones: { from: 'basaltMilestones', default: null } },
   props: {
     config: { type: Object, required: true },
     tasks: { type: Array, default: () => [] },
     users: { type: Array, default: () => [] },
-    vaultPath: { type: String, default: '' },
   },
-  emits: ['open-settings'],
+  emits: ['open-settings', 'open', 'open-milestone'],
   data() {
     return {
-      accentColor,
-      charts: [],
-      savedSnapshot: '[]', // JSON da última versão salva (p/ cancelar)
-      editing: false,
-      saving: false,
-      loadFailed: false,
-      builderOpen: false,
-      builderChart: null,
       rangeMode: '30',
       customFrom: '',
       customTo: '',
-      rangeOptions: [
-        { value: '7', label: 'Últimos 7 dias' },
-        { value: '30', label: 'Últimos 30 dias' },
-        { value: '90', label: 'Últimos 90 dias' },
-        { value: '365', label: 'Últimos 365 dias' },
+      tab: 'overdue',
+      quickRanges: [
+        { value: '7', label: '7d' },
+        { value: '30', label: '30d' },
+        { value: '90', label: '90d' },
+        { value: '365', label: '1 ano' },
         { value: 'all', label: 'Tudo' },
-        { value: 'custom', label: 'Personalizado' },
+        { value: 'custom', label: 'Período' },
       ],
-      _resize: null,
     };
   },
   computed: {
     schema() { return this.config.schema || {}; },
-    doneStageIds() { return this.config.doneStageIds || []; },
-    doneConfigured() { return !!(this.config.board && this.config.board.doneGroupId); },
-    groupByKey() { return (this.config.board && this.config.board.groupBy) || 'status'; },
-    stageColorMap() {
-      const map = {};
-      const groups = (this.config.board && this.config.board.statusGroups) || [];
-      groups.forEach((g) => (g.stages || []).forEach((s) => { if (s && s.id) map[s.id] = s.color || DEFAULT_COLOR; }));
-      return map;
-    },
+    board() { return this.config.board || {}; },
+    statusKey() { return this.board.groupBy || 'status'; },
+    doneConfigured() { return !!this.board.doneGroupId; },
+    today() { return dayKey(new Date()); },
     range() {
-      const today = dayKey(new Date());
+      const today = this.today;
       if (this.rangeMode === 'custom') {
         let from = this.customFrom || today;
         let to = this.customTo || today;
@@ -192,172 +274,111 @@ export default {
         }
         return { from: min, to: today };
       }
-      const days = parseInt(this.rangeMode, 10) || 30;
       const d = new Date();
-      d.setDate(d.getDate() - (days - 1));
+      d.setDate(d.getDate() - ((parseInt(this.rangeMode, 10) || 30) - 1));
       return { from: dayKey(d), to: today };
     },
-    ctx() {
-      return { tasks: this.tasks, schema: this.schema, doneStageIds: this.doneStageIds, range: this.range };
+    // mesmo prazo escolhido na Timeline, se houver
+    deadlineKey() {
+      let pref = null;
+      try { pref = (JSON.parse(localStorage.getItem('basalt.timeline') || '{}') || {}).endProp; } catch (e) { /* ignore */ }
+      return deadlineKeyOf(this.schema, pref);
     },
-  },
-  watch: {
-    // troca de VAULT descarta edição (senão "Salvar" gravava os gráficos do
-    // vault antigo por cima do novo). Mudança de config SEM troca de vault
-    // (auto-pull, rename de opção) NÃO pode matar a edição em andamento.
-    vaultPath() {
-      this.editing = false;
-      this.builderOpen = false;
-      this.loadDashboard();
+    o() {
+      return buildOverview({
+        tasks: this.tasks,
+        schema: this.schema,
+        board: this.board,
+        doneStageIds: this.config.doneStageIds,
+        milestones: unref(this.injectedMilestones) || [],
+        users: this.users,
+        range: this.range,
+        today: this.today,
+        deadlineKey: this.deadlineKey,
+      });
     },
-    config() {
-      if (!this.editing) this.loadDashboard();
+    kpis() {
+      const k = this.o.kpis;
+      const delta = (cur, prev, goodUp) => {
+        if (prev == null || cur == null) return { sub: 'sem base anterior' };
+        const d = Math.round((cur - prev) * 10) / 10;
+        if (!d) return { sub: 'igual ao período anterior' };
+        const good = goodUp == null ? null : (d > 0) === goodUp;
+        return {
+          sub: `${d > 0 ? '▲' : '▼'} ${Math.abs(d)} vs anterior (${prev})`,
+          subClass: good == null ? 'text-faint' : good ? 'text-emerald-300' : 'text-red-300',
+        };
+      };
+      return [
+        { label: 'Em aberto', dot: '#a1a1aa', value: k.open, sub: `${this.o.milestones.openWithout} sem milestone` },
+        { label: 'Entradas', dot: '#38bdf8', value: k.created, ...delta(k.created, k.createdPrev, null) },
+        { label: 'Saídas', dot: '#34d399', value: k.completed, ...delta(k.completed, k.completedPrev, true) },
+        {
+          label: 'Saldo do backlog',
+          dot: '#e8873a',
+          value: (k.net > 0 ? '+' : '') + k.net,
+          valueClass: k.net > 0 ? 'text-amber-300' : k.net < 0 ? 'text-emerald-300' : 'text-txt',
+          sub: k.net > 0 ? 'entrou mais do que saiu' : k.net < 0 ? 'saiu mais do que entrou' : 'equilibrado',
+        },
+        {
+          label: 'Atrasadas',
+          dot: '#f87171',
+          value: this.deadlineKey ? k.overdue : '–',
+          valueClass: k.overdue ? 'text-red-300' : 'text-txt',
+          sub: this.deadlineKey ? `${k.dueSoon} vencem em 7 dias` : 'sem prop de prazo',
+        },
+        {
+          label: 'Lead time médio',
+          dot: '#a78bfa',
+          value: k.leadTime == null ? '–' : k.leadTime + 'd',
+          ...(k.leadTime == null ? { sub: 'nenhuma saída no período' } : delta(k.leadTime, k.leadTimePrev, false)),
+        },
+      ];
     },
+    flowMax() { return Math.max(0, ...this.o.flow.in, ...this.o.flow.out); },
+    bucketLabel() { return { day: 'dia', week: 'semana', month: 'mês' }[this.o.flow.bucket]; },
+    labelEvery() { return Math.max(1, Math.ceil(this.o.flow.labels.length / 12)); },
+    attention() { return (this.tab === 'overdue' ? this.o.overdue : this.o.stale).slice(0, 40); },
+    userMax() { return Math.max(1, ...(this.o.byUser || []).map((u) => u.open)); },
   },
-  created() {
-    this.loadPrefs();
-    this.loadDashboard();
-  },
+  created() { this.loadPrefs(); },
   methods: {
-    async loadDashboard() {
-      try {
-        const r = await getDashboard();
-        this.charts = ((r && r.charts) || []).map((c) => ({ ...c, id: c.id || localId() }));
-        this.loadFailed = false;
-        this.savedSnapshot = JSON.stringify(this.charts);
-      } catch (e) {
-        // GET falhou (server fora) — NÃO cai no onboarding vazio, senão "Salvar"
-        // gravaria [] por cima do dashboard real. Bloqueia edição e mostra erro.
-        this.loadFailed = true;
-        this.editing = false;
+    fmt(k) { return k ? k.slice(8, 10) + '/' + k.slice(5, 7) + '/' + k.slice(0, 4) : ''; },
+    pctOf(n, total) { return total ? Math.round((n / total) * 1000) / 10 : 0; },
+    barH(v) { return this.flowMax ? Math.max(v ? 3 : 0, (v / this.flowMax) * 100) + '%' : '0'; },
+    tickLabel(k) {
+      if (this.o.flow.bucket === 'month') return MONTHS[Number(k.slice(5, 7)) - 1];
+      return k.slice(8, 10) + '/' + k.slice(5, 7);
+    },
+    flowTip(i) {
+      const k = this.o.flow.labels[i];
+      const head = this.o.flow.bucket === 'week' ? 'Semana de ' + this.fmt(k) : this.o.flow.bucket === 'month' ? MONTHS[Number(k.slice(5, 7)) - 1] + ' ' + k.slice(0, 4) : this.fmt(k);
+      return `${head}\nEntradas: ${this.o.flow.in[i]}\nSaídas: ${this.o.flow.out[i]}`;
+    },
+    msColor(m) { return m.cor || statusMeta(m.status).color; },
+    deadlineText(r) {
+      if (r.daysLeft == null) return 'sem prazo';
+      if (r.daysLeft < 0) return `atrasado ${-r.daysLeft}d`;
+      if (r.daysLeft === 0) return 'vence hoje';
+      return r.daysLeft <= 30 ? `${r.daysLeft}d` : this.fmt(r.milestone.prazo);
+    },
+    deadlineClass(r) {
+      if (r.daysLeft == null) return 'text-faint';
+      if (r.daysLeft < 0) return 'bg-red-500/15 text-red-300';
+      if (r.daysLeft <= 7) return 'bg-amber-500/15 text-amber-300';
+      return 'text-faint';
+    },
+    stageColor(t) {
+      for (const g of this.board.statusGroups || []) {
+        const s = (g.stages || []).find((x) => x.id === t[this.statusKey]);
+        if (s) return s.color || '#6f7787';
       }
+      return '#4b4b4b';
     },
-    // sequência de opções p/ ordenação 'sequence' de um dim
-    seqFor(dim) {
-      if (!dim) return null;
-      if (dim === this.groupByKey || dim === 'status') return Object.keys(this.stageColorMap);
-      const prop = (this.schema.properties || {})[dim] || {};
-      return Array.isArray(prop.options) ? prop.options : null;
+    taskTitle(t) {
+      const key = (this.board.card && this.board.card.title) || 'titulo';
+      return t[key] || t.titulo || t.id;
     },
-    // resultado colorido de um gráfico (memo leve: recomputa por render — dataset
-    // pequeno, custo desprezível)
-    renderOf(c) {
-      const seqFor = c.dim ? { [c.dim]: this.seqFor(c.dim) } : {};
-      const res = computeChart(c, { ...this.ctx, seqFor });
-      if ((c.type === 'bar' || c.type === 'pie') && Array.isArray(res.rows)) {
-        res.rows = res.rows.map((r) => ({
-          ...r,
-          label: this.labelForRow(c, r.key, r.label),
-          color: this.colorForRow(c, r.key),
-        }));
-      }
-      return res;
-    },
-    // id de usuário → nome do roster; boolean → Sim/Não (senão sai id/true cru)
-    labelForRow(c, key, fallback) {
-      const prop = (this.schema.properties || {})[c.dim] || {};
-      if (prop.type === 'user') {
-        const u = this.users.find((x) => x.id === key);
-        if (u) return u.nome || u.id;
-      }
-      if (prop.type === 'boolean') {
-        if (key === 'true') return 'Sim';
-        if (key === 'false') return 'Não';
-      }
-      return fallback;
-    },
-    colorForRow(c, key) {
-      if (key === '(sem valor)' || key === '(removido)' || key === '(total)') return DEFAULT_COLOR;
-      const dim = c.dim;
-      if (dim === this.groupByKey || dim === 'status') return this.stageColorMap[key] || DEFAULT_COLOR;
-      const prop = (this.schema.properties || {})[dim] || {};
-      return colorFor(key, prop.optionMeta);
-    },
-    cellStyle(c) {
-      // altura por conteúdo (align-items:start na grade) — nada de row-span fixo
-      // que cortava barras/legendas grandes. minHeight só p/ dar respiro visual.
-      const minH = c.type === 'kpi' ? 92 : c.type === 'line' ? 240 : 160;
-      return { gridColumn: `span ${Math.min(12, Math.max(1, c.w || 6))}`, minHeight: minH + 'px' };
-    },
-    // ── edição ──
-    enterEdit() { if (this.loadFailed) return; this.editing = true; },
-    enterEditAndAdd() { this.editing = true; this.openBuilder(null); },
-    cancelEdit() {
-      this.charts = JSON.parse(this.savedSnapshot);
-      this.editing = false;
-      this.builderOpen = false;
-    },
-    async applyEdit() {
-      this.saving = true;
-      try {
-        const r = await saveDashboard(this.charts.map((c) => ({ ...c })));
-        this.charts = ((r && r.charts) || []).map((c) => ({ ...c, id: c.id || localId() }));
-        this.savedSnapshot = JSON.stringify(this.charts);
-        this.editing = false;
-      } catch (e) {
-        // mantém no modo edição p/ o usuário reagir; toast global não está aqui
-        this.charts = this.charts.slice(); // no-op p/ manter reatividade
-        alert(e.message || 'Falha ao salvar o dashboard.');
-      } finally {
-        this.saving = false;
-      }
-    },
-    // ── builder ──
-    openBuilder(chart) {
-      this.builderChart = chart ? { ...chart } : null;
-      this.builderOpen = true;
-    },
-    onBuilderSave(def) {
-      if (this.builderChart && this.builderChart.id) {
-        const i = this.charts.findIndex((c) => c.id === this.builderChart.id);
-        if (i !== -1) this.charts.splice(i, 1, { ...def, id: this.builderChart.id });
-      } else {
-        this.charts.push({ ...def, id: localId() });
-      }
-      this.builderOpen = false;
-    },
-    removeChart(c) {
-      this.charts = this.charts.filter((x) => x.id !== c.id);
-    },
-    // ── redimensionamento (arrastar borda → muda a coluna-span) ──
-    startResize(c, ev) {
-      const grid = ev.target.closest('.dash-grid');
-      if (!grid) return;
-      const colW = grid.clientWidth / 12;
-      this._resize = { id: c.id, startX: ev.clientX, startW: c.w || 6, colW };
-      window.addEventListener('mousemove', this.onResizeMove);
-      window.addEventListener('mouseup', this.stopResize);
-    },
-    onResizeMove(ev) {
-      const r = this._resize;
-      if (!r) return;
-      const deltaCols = Math.round((ev.clientX - r.startX) / r.colW);
-      const w = Math.min(12, Math.max(1, r.startW + deltaCols));
-      const c = this.charts.find((x) => x.id === r.id);
-      if (c && c.w !== w) c.w = w;
-    },
-    stopResize() {
-      this._resize = null;
-      window.removeEventListener('mousemove', this.onResizeMove);
-      window.removeEventListener('mouseup', this.stopResize);
-    },
-    // ── modelo padrão (semeia um dashboard clássico) ──
-    useDefaultTemplate() {
-      const has = (k) => !!(this.schema.properties || {})[k];
-      const t = [];
-      t.push({ id: localId(), type: 'kpi', title: 'Criadas', w: 3, measure: { agg: 'count', prop: null }, basis: 'created' });
-      t.push({ id: localId(), type: 'kpi', title: 'Finalizadas', w: 3, measure: { agg: 'count', prop: null }, basis: 'completed' });
-      t.push({ id: localId(), type: 'kpi', title: 'Em aberto', w: 3, measure: { agg: 'count', prop: null }, basis: 'open' });
-      t.push({ id: localId(), type: 'kpi', title: 'Lead time médio', w: 3, measure: { agg: 'leadtime', prop: null }, basis: 'all' });
-      t.push({ id: localId(), type: 'line', title: 'Criadas por dia', w: 12, measure: { agg: 'count', prop: null }, dateProp: 'created_at', bucket: 'day', basis: 'created' });
-      if (has('status')) {
-        t.push({ id: localId(), type: 'bar', title: 'Por status', w: 6, measure: { agg: 'count', prop: null }, basis: 'all', dim: 'status', sort: 'sequence', dir: 'desc', orientation: 'horizontal', limit: null });
-        t.push({ id: localId(), type: 'pie', title: 'Distribuição por status', w: 6, measure: { agg: 'count', prop: null }, basis: 'all', dim: 'status', sort: 'value', dir: 'desc', limit: null });
-      }
-      this.charts = t;
-      this.editing = true;
-    },
-    // ── prefs de período (localStorage) ──
     loadPrefs() {
       try {
         const raw = JSON.parse(localStorage.getItem(rangeKey) || 'null');
@@ -375,7 +396,7 @@ export default {
         const d = new Date();
         d.setDate(d.getDate() - 29);
         this.customFrom = dayKey(d);
-        this.customTo = dayKey(new Date());
+        this.customTo = this.today;
       }
       this.persistRange();
     },
@@ -388,34 +409,32 @@ export default {
       try { localStorage.setItem(rangeKey, JSON.stringify({ mode: this.rangeMode, from: this.customFrom, to: this.customTo })); } catch (e) { /* ignore */ }
     },
   },
-  beforeUnmount() {
-    this.stopResize();
-  },
 };
 </script>
 
 <style scoped>
-.dash-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-auto-rows: auto;
-  align-items: start; /* cada célula cresce só o que o conteúdo pedir (sem esticar) */
-  gap: 12px;
+.dash-card {
+  @apply rounded-xl border border-ink-500/80 bg-ink-850 p-4;
 }
-.dash-cell {
-  position: relative;
-  min-width: 0;
+.dash-head {
+  @apply flex items-baseline gap-2 text-[12px];
 }
-.dash-cell > :deep(.rounded-lg) { height: 100%; }
-.chart-ghost { opacity: 0.4; }
-.chart-resize {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 8px;
-  height: 100%;
-  cursor: ew-resize;
-  border-radius: 0 0.5rem 0.5rem 0;
+.dash-head h2 {
+  @apply text-[13.5px] font-semibold text-txt;
 }
-.chart-resize:hover { background: linear-gradient(to right, transparent, rgba(232, 135, 58, 0.35)); }
+.legend {
+  @apply flex items-center gap-1.5 text-[11.5px] text-faint;
+}
+.legend i {
+  @apply inline-block h-2 w-2 rounded-sm;
+}
+.mini-stat {
+  @apply flex flex-col rounded-lg border border-ink-500/70 bg-ink-800/50 py-2;
+}
+.mini-stat b {
+  @apply text-[18px] font-semibold tabular-nums leading-tight text-txt;
+}
+.mini-stat span {
+  @apply text-[11px] text-faint;
+}
 </style>

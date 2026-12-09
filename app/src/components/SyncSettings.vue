@@ -1,37 +1,37 @@
 <template>
-  <div class="thin-scroll h-full space-y-4 overflow-y-auto p-1">
-    <!-- preferências (escopo de app — localStorage basalt.*) -->
-    <section class="rounded-lg border border-ink-500 bg-ink-850 p-3">
-      <div class="mb-2 text-[13px] font-medium text-txt">Auto-pull</div>
-      <div class="flex items-center gap-3">
-        <label class="w-44 flex-shrink-0 text-[13px] text-muted">Intervalo</label>
-        <Dropdown :value="intervalMs" :options="intervalOptions" class="w-56" @input="setInterval_" />
+  <div class="thin-scroll h-full space-y-4 overflow-y-auto pr-1">
+    <!-- preferências (escopo de app, localStorage basalt.*) -->
+    <section class="set-card">
+      <div class="set-card-title">Auto-pull</div>
+      <div class="set-row">
+        <div class="min-w-0 flex-1">
+          <div class="set-row-label">Intervalo</div>
+          <div class="set-row-hint">{{ intervalMs === '0' ? 'Só sincroniza quando você clicar no botão de sync.' : 'Puxa mudanças do remoto automaticamente nesse intervalo.' }}</div>
+        </div>
+        <Dropdown :value="intervalMs" :options="intervalOptions" class="w-64" @input="setInterval_" />
       </div>
-      <p class="mt-1.5 pl-[11.75rem] text-[12px] leading-relaxed text-faint">
-        {{ intervalMs === '0' ? 'O Basalt só sincroniza quando você clicar no botão de sync.' : 'O Basalt puxa mudanças do remoto automaticamente nesse intervalo.' }}
-      </p>
-
-      <div class="mt-3 flex items-center gap-3">
-        <label class="w-44 flex-shrink-0 text-[13px] text-muted">Quando houver conflito</label>
-        <Dropdown :value="strategy" :options="strategyOptions" class="w-56" @input="setStrategy" />
+      <div class="set-row">
+        <div class="min-w-0 flex-1">
+          <div class="set-row-label">Quando houver conflito</div>
+          <div class="set-row-hint">{{ strategyHint }}</div>
+        </div>
+        <Dropdown :value="strategy" :options="strategyOptions" class="w-64" @input="setStrategy" />
       </div>
-      <p class="mt-1.5 pl-[11.75rem] text-[12px] leading-relaxed text-faint">{{ strategyHint }}</p>
-
-      <div class="mt-3 flex items-center gap-3 border-t border-ink-500/60 pt-3">
-        <span class="w-44 flex-shrink-0 text-[13px] text-muted">Último pull</span>
-        <span class="text-[13px] text-txt">{{ lastPullLabel }}</span>
+      <div class="set-row">
+        <div class="set-row-label flex-1">Último pull</div>
+        <span class="text-[13px] text-muted">{{ lastPullLabel }}</span>
       </div>
     </section>
 
     <!-- recuperação: commits não enviados + mudanças guardadas por conflito -->
-    <section v-if="recovery && (recovery.ahead > 0 || recovery.stashCount > 0)" class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
+    <section v-if="recovery && (recovery.ahead > 0 || recovery.stashCount > 0)" class="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3">
       <div class="mb-1 text-[13px] font-medium text-amber-200">Sincronização precisa de atenção</div>
 
       <div v-if="recovery.ahead > 0" class="mt-2 flex items-center gap-3">
         <span class="min-w-0 flex-1 text-[12px] leading-relaxed text-muted">
           {{ recovery.ahead }} {{ recovery.ahead === 1 ? 'mudança sua ainda não foi enviada' : 'mudanças suas ainda não foram enviadas' }} ao servidor (elas estão salvas aqui).
         </span>
-        <button class="flex-shrink-0 rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-ink-900 hover:brightness-110 disabled:opacity-50" :disabled="busy" @click="pushNow">
+        <button class="btn-primary flex-shrink-0" :disabled="busy" @click="pushNow">
           {{ busy ? '…' : 'Enviar agora' }}
         </button>
       </div>
@@ -49,9 +49,9 @@
     </section>
 
     <!-- saúde do git (GET /health/git) -->
-    <section class="rounded-lg border border-ink-500 bg-ink-850 p-3">
-      <div class="mb-2 flex items-center gap-2">
-        <span class="text-[13px] font-medium text-txt">Saúde do git</span>
+    <section class="set-card">
+      <div class="set-card-title !py-2">
+        <span>Saúde do git</span>
         <span
           v-if="health"
           class="pill border"
@@ -66,13 +66,13 @@
         </button>
       </div>
 
-      <div v-if="health" class="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-faint">
+      <div v-if="health" class="flex flex-wrap gap-x-4 gap-y-1 px-4 pt-3 text-[12px] text-faint">
         <span>branch: <span class="text-muted">{{ health.branch || '—' }}</span></span>
         <span>user: <span class="text-muted">{{ health.user ? (health.user.name + ' <' + health.user.email + '>') : '— não configurado' }}</span></span>
         <span>remote: <span class="text-muted">{{ health.remoteUrl || '— nenhum' }}</span></span>
       </div>
 
-      <ul v-if="checks.length" class="space-y-1.5">
+      <ul v-if="checks.length" class="space-y-1.5 p-4 pt-3">
         <li
           v-for="c in checks"
           :key="c.id"
@@ -89,7 +89,7 @@
           </div>
         </li>
       </ul>
-      <div v-else-if="!loading" class="py-3 text-center text-[12px] text-faint">{{ error || 'Sem dados do git.' }}</div>
+      <div v-else-if="!loading" class="py-5 text-center text-[12.5px] text-faint">{{ error || 'Sem dados do git.' }}</div>
     </section>
   </div>
 </template>

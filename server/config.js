@@ -182,6 +182,7 @@ function deriveColumns(board) {
         id: s.id,
         label: s.label || s.id,
         color: s.color || '#6f6f6f',
+        description: s.description || '',
         group: g.label,
         groupId: g.id,
       });
@@ -426,6 +427,7 @@ function load() {
   configObj.VAULT = vault;
   configObj.CONFIG_DIR = CONFIG_DIR;
   configObj.TASKS_DIR = TASKS_DIR;
+  configObj.MILESTONES_DIR = path.join(vault, 'milestones');
   configObj.schema = schema;
   configObj.board = board;
   configObj.gute = gute;

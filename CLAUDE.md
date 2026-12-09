@@ -56,7 +56,7 @@ server/        index.js boot+watcher (auto-listen só via `node`; Electron contr
                commit-msg.js (describeChanges = mensagem automática)
 app/           index.html · vite.config.js · tailwind/postcss.config.js · public/basalt.png
 app/src/       main.js (createApp) · index.css (Tailwind) · api.js · App.vue · palette.js
-app/src/components/  Board (edição inline de etapas) · TableView · TaskCard · TaskPeek ·
+app/src/components/  Board (edição inline de etapas) · TimelineView · TaskCard · TaskPeek ·
                BodyEditor (TipTap) · CardHistory · Dropdown · Settings · StatusEditor ·
                PropertyEditor · FiltersEditor · CardEditor · SetupWizard (stepper) · FolderPicker
 ```
@@ -75,8 +75,12 @@ app/src/components/  Board (edição inline de etapas) · TableView · TaskCard 
 - `config/schema.json`: `idPrefix`, `idFrom`(=titulo), `properties{key:{type,label,...}}`.
   - tipos: `string`, `enum`(options), `int`(min/max), `formula`(expression,round), `datetime`.
   - flags: `system:true` (não-removível) · `auto:true` (gerenciado pelo sistema, read-only).
-- `config/board.json`: `groupBy`(status), `statusGroups[{id,label,stages[{id,label,color}]}]`, `fallbackColumn`, `card{title,subtitle,badge,fields[]}`, `sort{by,dir}`, `filters[]`.
+- `config/board.json`: `groupBy`(status), `statusGroups[{id,label,stages[{id,label,color,description?}]}]` (`description` = critério de entrada da etapa, lido por IA/skills; ausente no PUT preserva, `''` limpa), `fallbackColumn`, `card{title,subtitle,badge,fields[]}`, `sort{by,dir}`, `filters[]`.
 - `schema.derived` é **DERIVADO em runtime** por config.js = `[chaves de props type formula] + 'computed_at'` (não confie num array fixo).
+
+### Milestones
+- `milestones/<id>.md` no vault (id `M-<slug>`), CRUD em `server/milestones-repo.js`, rotas `/milestones`. Tarefa aponta pela 1ª prop `type:'milestone'` do schema (criada no 1º milestone). Progresso calculado no front (`app/src/milestones.js`): concluídas (`doneStageIds`) / vinculadas.
+- Injeção no Options API: o Vue 3.5 desembrulha refs injetados, ler com `unref(this.injectedX)`, nunca `.value`.
 
 ### Campos fórmula (genérico, estilo Notion)
 - Propriedade `{type:'formula', expression, round?}`. O **watcher** computa todas via `formula.compute(data, schema)`.
@@ -109,7 +113,7 @@ app/src/components/  Board (edição inline de etapas) · TableView · TaskCard 
 Doc completa do funcionamento: `docs/ARCHITECTURE.md` (EN) / `docs/ARCHITECTURE.pt-BR.md`.
 
 ## Pronto (funcional, build verde)
-- Kanban (grupos macro × etapas) + Tabela; sort por qualquer prop ↑↓; filtros editáveis; **colorir colunas** (coluna+header+cards em camadas).
+- Kanban (grupos macro × etapas) + Timeline (milestones/tarefas no tempo, `app/src/timeline.js` puro; substituiu a Tabela); sort por qualquer prop ↑↓; filtros editáveis; **colorir colunas** (coluna+header+cards em camadas).
 - Peek estilo Notion (3 modos side/center/full, lembra preferência); **editor de corpo TipTap** (`/`=blocos, seleção=toolbar, barra de link custom, round-trip markdown).
 - Config do cartão (etiquetas/subtitle/badge); **histórico + diff** por card (antes/depois vermelho/verde + unificado).
 - Settings: editores de **Status** (grupos/etapas/cor/paleta), **Propriedades** (add/excluir/renomear + opções enum + **tipo Fórmula** com builder), **Filtros**, **Cartão**. Migração de tarefas em renames.
@@ -119,7 +123,7 @@ Doc completa do funcionamento: `docs/ARCHITECTURE.md` (EN) / `docs/ARCHITECTURE.
 - **Multi-vault em ABAS** (TitleBar; backend é singleton — trocar aba = `POST /vaults/switch` + reload + watcher re-observa). **Roster** (`config/users.json`, identidade estável `basalt.userid` no git config global, prop `type:'user'`). **Notificações por pull** (locais, cap 200). **GC de assets órfãos**. **Migração de opções enum**.
 - **0.5.0 — Sidebar de navegação** (rail recolhido: Tarefas/Dashboard/Configurações; view lembrada POR vault em `basalt.viewByVault`; Settings agora abre pela sidebar — engrenagem do header saiu; board/tabela extraídos pra `views/TasksView.vue`).
 - **0.5.0 — Semântica de conclusão** (`doneGroupId` no board.json com self-heal; `completed_at`/`completed_by` carimbados pelo tasks-repo SÓ na transição; grupo marcável no editor de Status; ver `docs/adr/ADR-001`).
-- **0.5.0 — Dashboard de relatórios** (`app/src/reports.js` puro + `views/DashboardView.vue` chunk lazy com uPlot; criadas/finalizadas/abertas/lead time, série temporal, quebras por usuário e por prop enum; ver `docs/adr/ADR-002`).
+- **0.5.0 — Dashboard de relatórios** (`app/src/reports.js` puro `buildOverview` + `views/DashboardView.vue` chunk lazy; painel FIXO desde o [Não lançado]: KPIs com período anterior, entradas×saídas, status×etapa, milestones, atrasadas/paradas, por responsável; o dashboard configurável e `/dashboard` saíram; ver `docs/adr/ADR-002`).
 - **0.6.0 — Opções com cor + edição inline** (`options` mista `string|{value,color}` no disco; `optionMeta` derivado no `GET /config`; `OptionMenu.vue` estilo Notion — renomear/13 cores/excluir — no PropSelect do card E no PropertyEditor; rename herda a cor; `palette.colorFor(value, meta)` com fallback hash).
 - **0.6.0 — Filtros tipados** (`app/src/filtering.js` puro: texto livre normalizado, int exato, datetime range, selects; AND; datetime virou filtrável no FiltersEditor).
 - **0.6.0 — Janela de render incremental** (50/coluna no Board, 100 na TableView + rodapé "Mostrando X de Y"; contagens sempre do conjunto completo; reset em filtro/sort/vault).

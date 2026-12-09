@@ -17,7 +17,7 @@ Dois repositórios, uma fronteira:
 ```
 ┌─ Electron main ── sobe o server numa porta livre 127.0.0.1, IPC pro picker de pasta
 │
-│  ┌─ SPA Vue 3 (app/src) ── board / tabela / peek / dashboard / settings
+│  ┌─ SPA Vue 3 (app/src) ── board / timeline / peek / dashboard / settings
 │  │        │ fetch /api
 │  ▼        ▼
 │  Server Express (server/) ── camada fina de fs + git sobre o vault
@@ -100,7 +100,7 @@ UI (auto-save) → PUT /api/tasks/:id
   grupo e limpa na saída. Legado nunca é retro-carimbado. Ver
   [ADR-001](adr/ADR-001-done-semantics.md).
 - **Dashboard de relatórios (0.5.0)** — agrega no cliente em `app/src/reports.js` (puro,
-  testado) sobre `GET /tasks`; uPlot renderiza a série temporal num chunk lazy. Endpoint
+  testado, `buildOverview`) sobre `GET /tasks` + milestones; layout fixo, sem config. Endpoint
   server-side só se um vault passar de ~5k tarefas. Ver
   [ADR-002](adr/ADR-002-client-side-reports.md).
 - **Opções com cor (0.6.0)** — no disco, `options` aceita array MISTA

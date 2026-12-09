@@ -1,6 +1,6 @@
 <template>
   <div class="flex h-full flex-col">
-    <div class="flex-1 space-y-2 overflow-y-auto p-1">
+    <div class="thin-scroll min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
       <div
         v-for="(prop, pi) in props_"
         :key="prop._uid"
@@ -108,17 +108,10 @@
           </div>
 
           <!-- múltiplos (user) -->
-          <label v-else-if="prop.type === 'user'" class="flex cursor-pointer items-center gap-2 text-[12px] text-faint">
-            <button
-              type="button"
-              class="grid h-4.5 w-4.5 h-[18px] w-[18px] flex-shrink-0 place-items-center rounded border transition-colors"
-              :class="prop.multiple ? 'border-accent bg-accent text-ink-900' : 'border-ink-line bg-ink-700 text-transparent'"
-              @click="prop.multiple = !prop.multiple"
-            >
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" class="h-3 w-3"><path d="M5 10l3 3 7-7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-            </button>
+          <div v-else-if="prop.type === 'user'" class="flex items-center gap-2.5 text-[12.5px] text-muted">
+            <Toggle v-model="prop.multiple" size="sm" />
             Permitir múltiplos usuários (gravados separados por “;”)
-          </label>
+          </div>
 
           <!-- min/max (int) -->
           <div v-else-if="prop.type === 'int'" class="flex items-center gap-3">
@@ -188,11 +181,11 @@
       </button>
     </div>
 
-    <div class="flex flex-shrink-0 items-center gap-3 border-t border-ink-500 pt-3">
+    <div class="mt-3 flex flex-shrink-0 items-center gap-3 border-t border-ink-500 pt-3">
       <span v-if="error" class="flex-1 truncate text-[12px] text-red-300" :title="error">{{ error }}</span>
       <span v-else class="flex-1"></span>
       <button
-        class="rounded-md bg-accent px-3.5 py-1.5 text-[13px] font-medium text-ink-900 hover:brightness-110 disabled:opacity-50"
+        class="btn-primary"
         :disabled="saving"
         @click="save"
       >{{ saving ? 'Salvando…' : 'Salvar propriedades' }}</button>
@@ -219,6 +212,7 @@
 import { saveProperties } from '../api';
 import Dropdown from './Dropdown.vue';
 import OptionMenu from './OptionMenu.vue';
+import Toggle from './Toggle.vue';
 import { colorFor } from '../palette';
 
 let UID = 0;
@@ -226,7 +220,7 @@ const nextUid = () => `p${++UID}`;
 let OUID = 0;
 const nextOptUid = () => `o${++OUID}`;
 
-const TYPE_LABELS = { string: 'Texto', enum: 'Seleção', multiselect: 'Seleção múltipla', user: 'Usuário', int: 'Número', boolean: 'Sim/Não', datetime: 'Data', formula: 'Fórmula' };
+const TYPE_LABELS = { string: 'Texto', enum: 'Seleção', multiselect: 'Seleção múltipla', user: 'Usuário', milestone: 'Milestone', int: 'Número', boolean: 'Sim/Não', datetime: 'Data', formula: 'Fórmula' };
 
 function slugify(label) {
   return (label || '')
@@ -240,7 +234,7 @@ function slugify(label) {
 
 export default {
   name: 'PropertyEditor',
-  components: { Dropdown, OptionMenu },
+  components: { Dropdown, OptionMenu, Toggle },
   props: {
     config: { type: Object, required: true },
   },
@@ -256,6 +250,7 @@ export default {
         { value: 'enum', label: 'Seleção' },
         { value: 'multiselect', label: 'Seleção múltipla' },
         { value: 'user', label: 'Usuário' },
+        { value: 'milestone', label: 'Milestone' },
         { value: 'int', label: 'Número' },
         { value: 'boolean', label: 'Sim/Não' },
         { value: 'datetime', label: 'Data' },

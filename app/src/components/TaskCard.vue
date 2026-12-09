@@ -64,12 +64,16 @@
 </template>
 
 <script>
+import { unref } from 'vue';
 import { displayValue, isImageRef } from '../format';
 import { colorFor } from '../palette';
 
 export default {
   name: 'TaskCard',
-  inject: { injectedUsers: { from: 'basaltUsers', default: null } },
+  inject: {
+    injectedUsers: { from: 'basaltUsers', default: null },
+    injectedMilestones: { from: 'basaltMilestones', default: null },
+  },
   props: {
     task: { type: Object, required: true },
     config: { type: Object, required: true },
@@ -90,13 +94,19 @@ export default {
           return u ? (u.nome || u.id) : id;
         }).join(', ');
       }
+      if (prop && prop.type === 'milestone') {
+        const m = this.milestonesList.find((x) => x.id === v);
+        return m ? m.titulo : v;
+      }
       return displayValue(prop, v);
     },
   },
   computed: {
     usersList() {
-      const i = this.injectedUsers;
-      return (i && i.value) ? i.value : [];
+      return unref(this.injectedUsers) || [];
+    },
+    milestonesList() {
+      return unref(this.injectedMilestones) || [];
     },
     cardCfg() { return (this.config.board && this.config.board.card) || {}; },
     properties() { return (this.config.schema && this.config.schema.properties) || {}; },

@@ -18,7 +18,7 @@
     </div>
 
     <transition name="dd">
-      <div v-if="open" class="absolute left-0 z-50 mt-1 rounded-lg border border-ink-line bg-ink-700 p-3 shadow-xl">
+      <div v-if="open" class="absolute z-50 mt-1 rounded-lg border border-ink-line bg-ink-700 p-3 shadow-xl" :class="alignRight ? 'right-0' : 'left-0'">
         <CalendarGrid :single="ymdSel" :initial="ymdSel" @pick="onPick" />
         <div v-if="withTime" class="mt-2 flex items-center gap-2 border-t border-ink-500 pt-2">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 flex-shrink-0 text-faint"><circle cx="10" cy="10" r="7" /><path d="M10 6v4l3 2" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -53,6 +53,7 @@ export default {
     value: { type: String, default: '' }, // ISO (datetime) ou '' — emitido de volta em ISO
     withTime: { type: Boolean, default: true },
     placeholder: { type: String, default: 'Escolher data' },
+    alignRight: { type: Boolean, default: false }, // popover ancorado à direita (campo no canto da tela)
   },
   emits: ['input'],
   data() {

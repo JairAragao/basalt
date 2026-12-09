@@ -215,15 +215,6 @@ export function saveCard(card) {
   return request(`${BASE}/board/card`, { method: 'PUT', body: JSON.stringify(card) })
 }
 
-// --- Dashboard (gráficos, config/dashboard.json no vault) ---
-// { charts:[{id,type,title,w,measure,basis,dim?,sort?,dir?,limit?,orientation?,dateProp?,bucket?}] }
-export function getDashboard() {
-  return request(`${BASE}/dashboard`)
-}
-export function saveDashboard(charts) {
-  return request(`${BASE}/dashboard`, { method: 'PUT', body: JSON.stringify({ charts }) })
-}
-
 // Config de status (grupos/etapas) — leitura e escrita (migra tarefas em rename).
 export function getBoard() {
   return request(`${BASE}/board`)
@@ -296,8 +287,6 @@ export default {
   saveProperties,
   saveFilters,
   saveCard,
-  getDashboard,
-  saveDashboard,
   listTasks,
   getTask,
   createTask,
@@ -334,4 +323,18 @@ export default {
   pluginRunUrl,
   pluginIconUrl,
   getChangelog
+}
+
+// --- Milestones (metas com prazo; arquivos milestones/<id>.md no vault) ---
+export function listMilestones() {
+  return request(`${BASE}/milestones`)
+}
+export function createMilestone(payload) {
+  return request(`${BASE}/milestones`, { method: 'POST', body: JSON.stringify(payload) })
+}
+export function updateMilestone(id, payload) {
+  return request(`${BASE}/milestones/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) })
+}
+export function deleteMilestone(id) {
+  return request(`${BASE}/milestones/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

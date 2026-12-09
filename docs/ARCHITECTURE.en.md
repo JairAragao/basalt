@@ -16,7 +16,7 @@ Two repositories, one boundary:
 ```
 ┌─ Electron main ── starts the server on a free 127.0.0.1 port, IPC for folder picker
 │
-│  ┌─ Vue 3 SPA (app/src) ── board / table / peek / dashboard / settings
+│  ┌─ Vue 3 SPA (app/src) ── board / timeline / peek / dashboard / settings
 │  │        │ fetch /api
 │  ▼        ▼
 │  Express server (server/) ── thin layer of fs + git over the vault
@@ -100,7 +100,7 @@ UI (auto-save) → PUT /api/tasks/:id
   and clears them on the way out. Legacy tasks are never retro-stamped. See
   [ADR-001](adr/ADR-001-done-semantics.md).
 - **Reports dashboard (0.5.0)** — aggregates client-side in `app/src/reports.js` (pure,
-  unit-tested) over `GET /tasks`; uPlot renders the time series inside a lazy chunk.
+  unit-tested, `buildOverview`) over `GET /tasks` + milestones; fixed layout, no config.
   Revisit server-side aggregation only past ~5k tasks. See
   [ADR-002](adr/ADR-002-client-side-reports.md).
 - **Colored options (0.6.0)** — on disk, `options` accepts a MIXED array

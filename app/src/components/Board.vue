@@ -67,6 +67,14 @@
 
                 <span class="min-w-0 flex-1 truncate text-[14px] font-medium text-muted">{{ col.label }}</span>
 
+                <span
+                  v-if="col.description"
+                  class="grid h-5 w-5 flex-shrink-0 cursor-help place-items-center text-faint hover:text-muted"
+                  :title="col.description"
+                >
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" class="h-3.5 w-3.5"><circle cx="10" cy="10" r="7" /><path d="M10 9v4.5M10 6.5v.01" stroke-linecap="round" /></svg>
+                </span>
+
                 <span class="rounded bg-ink-700 px-1.5 py-0.5 text-[11px] text-faint">{{ (grouped[col.id] || []).length }}</span>
 
                 <!-- menu ⋮ — edição rápida de nome + cor (só etapas reais) -->
@@ -74,7 +82,7 @@
                   <button
                     type="button"
                     class="icon-btn h-6 w-6"
-                    title="Editar etapa (nome e cor)"
+                    title="Editar etapa (nome, cor e descrição)"
                     :disabled="savingCfg"
                     @click="toggleMenu(col)"
                   >
@@ -83,7 +91,7 @@
                   <transition name="dd">
                     <div
                       v-if="openMenu === col.id"
-                      class="absolute right-0 top-8 z-50 w-[220px] rounded-lg border border-ink-line bg-ink-700 p-2.5 shadow-xl"
+                      class="absolute right-0 top-8 z-50 w-[260px] rounded-lg border border-ink-line bg-ink-700 p-2.5 shadow-xl"
                     >
                       <label class="mb-1 block text-[11px] font-medium uppercase tracking-wide text-faint">Nome</label>
                       <input
@@ -107,6 +115,21 @@
                           @click="pickMenuColor(col, p.value)"
                         ></button>
                       </div>
+                      <label class="mb-1 mt-3 block text-[11px] font-medium uppercase tracking-wide text-faint">Descrição</label>
+                      <textarea
+                        v-model="menuDesc"
+                        rows="4"
+                        class="field w-full resize-y text-[12.5px] leading-relaxed"
+                        placeholder="Quando mover uma tarefa pra cá? (a IA usa como critério)"
+                        @keydown.ctrl.enter.prevent="commitMenuDescription(col)"
+                        @keydown.esc="closeMenu"
+                      ></textarea>
+                      <button
+                        v-if="(menuDesc || '').trim() !== (col.description || '')"
+                        type="button"
+                        class="mt-1.5 w-full rounded-md bg-accent px-2 py-1 text-[12px] font-medium text-ink-900 hover:brightness-110"
+                        @click="commitMenuDescription(col)"
+                      >Salvar descrição</button>
                     </div>
                   </transition>
                 </div>
@@ -218,6 +241,7 @@ export default {
       palette: PALETTE,
       openMenu: null,   // col.id com o menu ⋮ (nome + cor) aberto
       menuLabel: '',    // rascunho do nome no menu ⋮
+      menuDesc: '',     // rascunho da descrição no menu ⋮
       editingGroup: null, // grp.id em renomeação inline
       editGroupLabel: '',
       showAddMenu: false, // popover "adicionar etapa em <grupo>"
@@ -240,6 +264,7 @@ export default {
           id: s.id,
           label: s.label || s.id,
           color: s.color || '#6f6f6f',
+          description: s.description || '',
         })),
       }));
     },
@@ -300,7 +325,7 @@ export default {
       this.layout = this.groups.map((g) => ({
         id: g.id,
         label: g.label,
-        columns: g.columns.map((c) => ({ id: c.id, label: c.label, color: c.color })),
+        columns: g.columns.map((c) => ({ id: c.id, label: c.label, color: c.color, description: c.description })),
       }));
     },
     headerStyle(col) {
@@ -418,7 +443,7 @@ export default {
       const groups = this.layout.map((g) => ({
         id: g.id,
         label: g.label,
-        stages: g.columns.map((c) => ({ origId: c.id, label: c.label, color: c.color })),
+        stages: g.columns.map((c) => ({ origId: c.id, label: c.label, color: c.color, description: c.description })),
       }));
       this.persist(this.toPayload(groups));
     },
@@ -434,6 +459,7 @@ export default {
           origId: s.id,
           label: s.label != null ? s.label : s.id,
           color: s.color || DEFAULT_COLOR,
+          description: s.description || '',
         })),
       }));
     },
@@ -443,7 +469,7 @@ export default {
         label: (g.label || '').trim() || g.id,
         stages: g.stages.map((s) => {
           const label = (s.label || '').trim();
-          return { id: label, label, color: s.color };
+          return { id: label, label, color: s.color, description: (s.description || '').trim() };
         }),
       }));
       const renames = [];
@@ -472,6 +498,7 @@ export default {
       if (this.openMenu === col.id) { this.closeMenu(); return; }
       this.openMenu = col.id;
       this.menuLabel = col.label;
+      this.menuDesc = col.description || '';
       this.$nextTick(() => {
         document.addEventListener('mousedown', this.onMenuDocClick, true);
         const ref = this.$refs['menuinput-' + col.id];
@@ -501,6 +528,16 @@ export default {
         for (const s of g.stages) if (s.origId === col.id) s.label = to;
       }
       this.closeMenu();
+      this.persist(this.toPayload(groups));
+    },
+    commitMenuDescription(col) {
+      const desc = (this.menuDesc || '').trim();
+      this.closeMenu();
+      if (desc === (col.description || '')) return;
+      const groups = this.cloneGroups();
+      for (const g of groups) {
+        for (const s of g.stages) if (s.origId === col.id) s.description = desc;
+      }
       this.persist(this.toPayload(groups));
     },
     pickMenuColor(col, color) {

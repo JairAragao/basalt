@@ -12,34 +12,32 @@
     @config-saved="$emit('config-saved', $event)"
     @error="$emit('error', $event)"
   />
-  <TableView
+  <TimelineView
     v-else
     :tasks="tasks"
     :config="config"
-    :sort="sort"
-    :filter-key="filterKey"
     @open="$emit('open', $event)"
-    @sort="$emit('sort', $event)"
+    @open-milestone="$emit('open-milestone', $event)"
   />
 </template>
 
 <script>
 import Board from '../components/Board.vue';
-import TableView from '../components/TableView.vue';
+import TimelineView from '../components/TimelineView.vue';
 
 // Extração MÍNIMA do bloco board/tabela do App.vue — pass-through puro de
 // props/eventos, zero lógica própria (a lógica continua no App).
 export default {
   name: 'TasksView',
-  components: { Board, TableView },
+  components: { Board, TimelineView },
   props: {
     tasks: { type: Array, default: () => [] },
     config: { type: Object, required: true },
-    view: { type: String, default: 'kanban' }, // 'kanban' | 'table'
+    view: { type: String, default: 'kanban' }, // 'kanban' | 'timeline'
     colorColumns: { type: Boolean, default: false },
     sort: { type: Object, default: null },
     filterKey: { type: String, default: '' }, // assinatura dos filtros (reseta janelas de render)
   },
-  emits: ['open', 'delete', 'moved', 'config-saved', 'error', 'sort'],
+  emits: ['open', 'delete', 'moved', 'config-saved', 'error', 'open-milestone'],
 };
 </script>

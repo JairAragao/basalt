@@ -28,7 +28,7 @@
       <div v-if="open" class="absolute z-50 mt-1 w-full min-w-[13rem] rounded-lg border border-ink-line bg-ink-700 p-1 shadow-xl">
         <!-- buscar (todos) / criar (só enum/multiselect) -->
         <input
-          v-if="editable || type === 'user'"
+          v-if="editable || type === 'user' || type === 'milestone'"
           ref="search"
           v-model="query"
           class="field mb-1 !py-1 text-[12px]"

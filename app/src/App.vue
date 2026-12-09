@@ -18,6 +18,7 @@
       :view="view"
       :version="version"
       :update-pending="['available', 'downloading', 'downloaded'].includes(update.state)"
+      :counts="sidebarCounts"
       @navigate="setActiveView"
       @set-view="setView"
       @open-settings="openSettings('status')"
@@ -26,11 +27,85 @@
 
     <div class="flex min-w-0 flex-1 flex-col">
     <!-- Toolbar (filtros/view/ações) — só com vault ativo e fora da configuração -->
-    <header v-if="config && !loadError && !configuring" class="flex h-12 flex-shrink-0 items-center gap-3 border-b border-ink-500 bg-ink-850 px-4">
-      <div class="flex-1"></div>
+    <header v-if="config && !loadError && !configuring" class="flex h-12 flex-shrink-0 items-center gap-2 border-b border-ink-500 bg-ink-850 px-4">
+      <div class="flex min-w-0 flex-1 items-baseline gap-2">
+        <h1 class="truncate text-[14px] font-semibold text-txt">{{ pageTitle.title }}</h1>
+        <span v-if="pageTitle.sub" class="truncate whitespace-nowrap text-[12px] text-faint">{{ pageTitle.sub }}</span>
+      </div>
 
       <template v-if="config && !loadError">
-        <template v-if="activeView === 'tasks'">
+        <!-- Sincronizar (git pull) — âmbar quando o último pull falhou -->
+        <button
+          class="icon-btn h-8 w-8"
+          :class="pullError ? '!text-amber-300' : ''"
+          :title="pullError ? pullErrorLabel : 'Sincronizar (git pull)'"
+          :disabled="syncing"
+          @click="doSync"
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4" :class="{ 'animate-spin': syncing }">
+            <path d="M4 7a6 6 0 0 1 10.5-2.5M16 13a6 6 0 0 1-10.5 2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M14.5 4.5V2.5h2M5.5 15.5v2h-2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        <div class="relative" :class="notifOpen ? 'z-50' : ''">
+          <button class="icon-btn relative h-8 w-8" title="Notificações" @click="toggleNotif">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4"><path d="M6 8a4 4 0 0 1 8 0c0 4 1.5 5 1.5 5h-11S6 12 6 8Z" stroke-linecap="round" stroke-linejoin="round" /><path d="M8.5 16a1.5 1.5 0 0 0 3 0" stroke-linecap="round" /></svg>
+            <span v-if="notifications.length" class="absolute -right-0.5 -top-0.5 grid h-4 min-w-[16px] place-items-center rounded-full bg-accent px-1 text-[10px] font-semibold leading-none text-ink-900">{{ notifications.length > 9 ? '9+' : notifications.length }}</span>
+          </button>
+          <template v-if="notifOpen">
+            <div class="fixed inset-0 z-40" @click="notifOpen = false"></div>
+            <div class="absolute right-0 top-10 z-50 w-80 overflow-hidden rounded-xl border border-ink-500 bg-ink-850 shadow-2xl">
+              <div class="flex items-center justify-between border-b border-ink-500 px-3 py-2">
+                <span class="text-[13px] font-medium">Notificações</span>
+                <button v-if="notifications.length" class="text-[12px] text-faint hover:text-muted" @click="clearAllNotif">Limpar tudo</button>
+              </div>
+              <div class="max-h-96 overflow-y-auto">
+                <div v-if="!notifications.length" class="px-3 py-6 text-center text-[12px] text-faint">Nada por aqui.</div>
+                <div
+                  v-for="n in notifications"
+                  :key="n.id"
+                  class="group/n flex cursor-pointer items-start gap-2 border-b border-ink-500/40 px-3 py-2 transition-colors hover:bg-ink-700"
+                  @click="openNotif(n)"
+                >
+                  <div class="min-w-0 flex-1">
+                    <div class="truncate text-[13px] text-txt">{{ n.title }}</div>
+                    <div class="truncate text-[12px] text-muted">{{ n.summary }}</div>
+                    <div class="mt-0.5 text-[11px] text-faint">por {{ n.author }}</div>
+                  </div>
+                  <button class="icon-btn h-6 w-6 flex-shrink-0 opacity-50 transition-opacity hover:!opacity-100 group-hover/n:opacity-80" title="Dispensar" @click.stop="clearOneNotif(n.id)">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" class="h-3.5 w-3.5"><path d="M6 6l8 8M14 6l-8 8" stroke-linecap="round" /></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <button class="icon-btn h-8 w-8" title="Recarregar" :disabled="loading" @click="reload">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4" :class="{ 'animate-spin': loading }">
+            <path d="M16 10a6 6 0 1 1-1.8-4.3" stroke-linecap="round" />
+            <path d="M15 3v3h-3" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        <button
+          v-if="activeView === 'tasks'"
+          class="flex h-8 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-accent px-3 text-[13px] font-medium text-ink-900 hover:brightness-110 disabled:opacity-40"
+          @click="openCreate"
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" class="h-4 w-4"><path d="M10 4v12M4 10h12" stroke-linecap="round" /></svg>
+          Nova tarefa
+        </button>
+      </template>
+    </header>
+
+    <!-- barra de filtros/ordenação (quebra linha em tela estreita, ações do header ficam fixas) -->
+    <div
+      v-if="config && !loadError && !configuring && activeView === 'tasks'"
+      class="flex flex-shrink-0 flex-wrap items-center gap-2 border-b border-ink-500 bg-ink-850/60 px-4 py-2"
+    >
+
         <!-- Filtros (board.filters) tipados pelo tipo da prop -->
         <template v-for="f in filterFields" :key="f.name">
           <!-- texto livre (contains, debounce 200ms, X limpa) -->
@@ -86,7 +161,8 @@
           />
         </template>
 
-        <span class="mx-0.5 h-5 w-px bg-ink-500"></span>
+        <template v-if="view === 'kanban'">
+        <span class="mx-0.5 hidden h-5 w-px bg-ink-500 sm:block"></span>
 
         <Dropdown
           :value="sort.by"
@@ -99,8 +175,9 @@
           <svg v-if="sort.dir === 'asc'" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" class="h-4 w-4"><path d="M10 16V4M6 8l4-4 4 4" stroke-linecap="round" stroke-linejoin="round" /></svg>
           <svg v-else viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" class="h-4 w-4"><path d="M10 4v12M6 12l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
+        </template>
 
-        <span class="mx-0.5 h-5 w-px bg-ink-500"></span>
+        <span v-if="view === 'kanban'" class="mx-0.5 hidden h-5 w-px bg-ink-500 sm:block"></span>
 
         <!-- Colorir colunas (só no kanban; troca de view fica na sidebar) -->
         <button
@@ -113,73 +190,8 @@
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4"><circle cx="10" cy="10" r="6" /><path d="M10 4a6 6 0 0 0 0 12" fill="currentColor" stroke="none" /></svg>
           Colorir
         </button>
-        </template>
-
-        <!-- Sincronizar (git pull) — âmbar quando o último pull falhou -->
-        <button
-          class="icon-btn h-8 w-8"
-          :class="pullError ? '!text-amber-300' : ''"
-          :title="pullError ? pullErrorLabel : 'Sincronizar (git pull)'"
-          :disabled="syncing"
-          @click="doSync"
-        >
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4" :class="{ 'animate-spin': syncing }">
-            <path d="M4 7a6 6 0 0 1 10.5-2.5M16 13a6 6 0 0 1-10.5 2.5" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M14.5 4.5V2.5h2M5.5 15.5v2h-2" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
-
-        <div class="relative z-50">
-          <button class="icon-btn relative h-8 w-8" title="Notificações" @click="toggleNotif">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4"><path d="M6 8a4 4 0 0 1 8 0c0 4 1.5 5 1.5 5h-11S6 12 6 8Z" stroke-linecap="round" stroke-linejoin="round" /><path d="M8.5 16a1.5 1.5 0 0 0 3 0" stroke-linecap="round" /></svg>
-            <span v-if="notifications.length" class="absolute -right-0.5 -top-0.5 grid h-4 min-w-[16px] place-items-center rounded-full bg-accent px-1 text-[10px] font-semibold leading-none text-ink-900">{{ notifications.length > 9 ? '9+' : notifications.length }}</span>
-          </button>
-          <template v-if="notifOpen">
-            <div class="fixed inset-0 z-40" @click="notifOpen = false"></div>
-            <div class="absolute right-0 top-10 z-50 w-80 overflow-hidden rounded-xl border border-ink-500 bg-ink-850 shadow-2xl">
-              <div class="flex items-center justify-between border-b border-ink-500 px-3 py-2">
-                <span class="text-[13px] font-medium">Notificações</span>
-                <button v-if="notifications.length" class="text-[12px] text-faint hover:text-muted" @click="clearAllNotif">Limpar tudo</button>
-              </div>
-              <div class="max-h-96 overflow-y-auto">
-                <div v-if="!notifications.length" class="px-3 py-6 text-center text-[12px] text-faint">Nada por aqui.</div>
-                <div
-                  v-for="n in notifications"
-                  :key="n.id"
-                  class="group/n flex cursor-pointer items-start gap-2 border-b border-ink-500/40 px-3 py-2 transition-colors hover:bg-ink-700"
-                  @click="openNotif(n)"
-                >
-                  <div class="min-w-0 flex-1">
-                    <div class="truncate text-[13px] text-txt">{{ n.title }}</div>
-                    <div class="truncate text-[12px] text-muted">{{ n.summary }}</div>
-                    <div class="mt-0.5 text-[11px] text-faint">por {{ n.author }}</div>
-                  </div>
-                  <button class="icon-btn h-6 w-6 flex-shrink-0 opacity-50 transition-opacity hover:!opacity-100 group-hover/n:opacity-80" title="Dispensar" @click.stop="clearOneNotif(n.id)">
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" class="h-3.5 w-3.5"><path d="M6 6l8 8M14 6l-8 8" stroke-linecap="round" /></svg>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </template>
-        </div>
-
-        <button class="icon-btn h-8 w-8" title="Recarregar" :disabled="loading" @click="reload">
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4" :class="{ 'animate-spin': loading }">
-            <path d="M16 10a6 6 0 1 1-1.8-4.3" stroke-linecap="round" />
-            <path d="M15 3v3h-3" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
-
-        <button
-          v-if="activeView === 'tasks'"
-          class="flex h-8 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-accent px-3 text-[13px] font-medium text-ink-900 hover:brightness-110 disabled:opacity-40"
-          @click="openCreate"
-        >
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" class="h-4 w-4"><path d="M10 4v12M4 10h12" stroke-linecap="round" /></svg>
-          Nova tarefa
-        </button>
-      </template>
-    </header>
+        
+    </div>
 
     <!-- Banner: filtros locais divergem dos compartilhados (estilo Notion) -->
     <div
@@ -241,7 +253,7 @@
         @moved="onMoved"
         @config-saved="onConfigSaved"
         @error="(m) => notify(m, 'error')"
-        @sort="(s) => (sort = s)"
+        @open-milestone="openMilestone"
       />
       <!-- dashboard recebe as tarefas SEM os filtros do toolbar (tem período próprio) -->
       <DashboardView
@@ -249,8 +261,21 @@
         :config="config"
         :tasks="tasks"
         :users="users"
-        :vault-path="activeVault"
         @open-settings="openSettings('status')"
+        @open="openEdit"
+        @open-milestone="openMilestone"
+      />
+      <MilestonesView
+        v-else-if="config && activeView === 'milestones'"
+        :config="config"
+        :tasks="tasks"
+        :milestones="milestones"
+        :users="users"
+        :focus="milestoneFocus"
+        @open="openEdit"
+        @create-task="openCreateWith"
+        @changed="onMilestonesChanged"
+        @error="(m) => notify(m, 'error')"
       />
       <!-- extensões (plugins puxados do GitHub) -->
       <ExtensionsView
@@ -373,7 +398,7 @@ import Dropdown from './components/Dropdown.vue';
 import DateRangePicker from './components/DateRangePicker.vue';
 import TitleBar from './components/TitleBar.vue';
 import Sidebar from './components/Sidebar.vue';
-import { getConfig, listTasks, deleteTask, getHealthGit, syncPull, listVaults, switchVault, removeVault, getUsers, getNotifications, clearNotifications, saveFilters } from './api';
+import { listMilestones, getConfig, listTasks, deleteTask, getHealthGit, syncPull, listVaults, switchVault, removeVault, getUsers, getNotifications, clearNotifications, saveFilters } from './api';
 import { matchesTask } from './filtering';
 import { colorFor } from './palette';
 
@@ -381,9 +406,11 @@ import { colorFor } from './palette';
 // (mesmo padrão do BodyEditor no TaskPeek).
 const DashboardView = defineAsyncComponent(() => import('./views/DashboardView.vue'));
 const ExtensionsView = defineAsyncComponent(() => import('./views/ExtensionsView.vue'));
+const MilestonesView = defineAsyncComponent(() => import('./views/MilestonesView.vue'));
+const VIEWS = ['dashboard', 'extensions', 'milestones'];
 
 const COLOR_KEY = 'basalt.colorColumns';
-const tasksViewKey = 'basalt.tasksView'; // 'kanban' | 'table' — visualização das tarefas
+const tasksViewKey = 'basalt.tasksView'; // 'kanban' | 'timeline' (o antigo 'table' vira timeline)
 const viewKey = 'basalt.viewByVault'; // { "<vaultPath exato da API /vaults>": 'tasks'|'dashboard' }
 const pullIntervalKey = 'basalt.pullIntervalMs'; // '0'|'30000'|'60000'|'300000'|'900000'
 const pullStrategyKey = 'basalt.pullStrategy'; // 'rebase' (default) | 'safe' | 'ask'
@@ -403,13 +430,14 @@ const PULL_REASON_LABELS = {
 
 export default {
   name: 'App',
-  components: { TasksView, DashboardView, ExtensionsView, TaskPeek, Settings, SetupWizard, Dropdown, DateRangePicker, TitleBar, Sidebar },
+  components: { TasksView, DashboardView, ExtensionsView, MilestonesView, TaskPeek, Settings, SetupWizard, Dropdown, DateRangePicker, TitleBar, Sidebar },
   // disponibiliza roster + tarefas (reativos) para componentes filhos
   // (TaskCard resolve user id → nome; OptionMenu conta uso de opção)
   provide() {
     return {
       basaltUsers: computed(() => this.users),
       basaltTasks: computed(() => this.tasks),
+      basaltMilestones: computed(() => this.milestones),
     };
   },
   data() {
@@ -423,7 +451,7 @@ export default {
       committingFilters: false, // "salvar pra todos" em voo
       loading: false,
       loadError: '',
-      view: this.loadView(), // 'kanban' | 'table' (persistido em basalt.tasksView)
+      view: this.loadView(), // 'kanban' | 'timeline' (persistido em basalt.tasksView)
       activeView: 'tasks', // 'tasks' | 'dashboard' — restaurado por vault (viewKey)
       // default genérico; o board.sort do vault sobrescreve em loadActive()
       sort: { by: 'created_at', dir: 'desc' },
@@ -443,6 +471,8 @@ export default {
       addingVault: false,  // true = "+" (vault NOVO, do zero) vs 1ª run
       toast: { show: false, text: '', type: 'success', timer: null },
       users: [],           // roster do time (config/users.json)
+      milestones: [],      // metas com prazo (milestones/*.md do vault)
+      milestoneFocus: null, // { id } pra abrir um milestone direto (vindo da timeline)
       notifications: [],   // notificações locais do vault ativo
       notifOpen: false,    // painel de notificações aberto?
       pullTimer: null,     // intervalo do auto-pull
@@ -503,6 +533,8 @@ export default {
             const u = this.users.find((x) => x.id === id);
             return { value: id, label: u ? (u.nome || u.id) : id };
           });
+        } else if (type === 'milestone') {
+          options = this.milestones.map((m) => ({ value: m.id, label: m.titulo || m.id, color: m.cor || undefined }));
         } else if (type === 'boolean') {
           // filtro booleano: select Sim/Não (limpar = todos)
           options = [{ value: true, label: 'Sim' }, { value: false, label: 'Não' }];
@@ -537,6 +569,32 @@ export default {
     // assinatura dos filtros ativos — muda → Board/TableView resetam as janelas
     filterKey() {
       return JSON.stringify(this.filters);
+    },
+    // contadores da sidebar: tarefas em aberto e milestones ativos/atrasados
+    sidebarCounts() {
+      const done = new Set((this.config && this.config.doneStageIds) || []);
+      const key = (this.config && this.config.board && this.config.board.groupBy) || 'status';
+      const today = new Date().toISOString().slice(0, 10);
+      const active = this.milestones.filter((m) => m.status !== 'concluido' && m.status !== 'cancelado');
+      return {
+        tasks: this.tasks.filter((t) => !done.has(t[key])).length,
+        milestonesActive: active.length,
+        milestonesOverdue: active.filter((m) => m.prazo && m.prazo < today).length,
+      };
+    },
+    pageTitle() {
+      if (this.activeView === 'milestones') {
+        const n = this.milestones.filter((m) => m.status !== 'concluido' && m.status !== 'cancelado').length;
+        return { title: 'Milestones', sub: n ? `${n} ativo${n > 1 ? 's' : ''}` : '' };
+      }
+      if (this.activeView === 'dashboard') return { title: 'Dashboard', sub: '' };
+      if (this.activeView === 'extensions') return { title: 'Extensões', sub: '' };
+      const total = this.tasks.length;
+      const shown = this.filteredTasks.length;
+      return {
+        title: this.view === 'timeline' ? 'Timeline' : 'Kanban',
+        sub: shown === total ? `${total} tarefas` : `${shown} de ${total} tarefas`,
+      };
     },
     pullErrorLabel() {
       return this.pullError ? (PULL_REASON_LABELS[this.pullError] || PULL_REASON_LABELS.other) : '';
@@ -589,10 +647,10 @@ export default {
     },
     // ── visualização das tarefas (kanban | table), na sidebar ──
     loadView() {
-      try { return localStorage.getItem(tasksViewKey) === 'table' ? 'table' : 'kanban'; } catch (e) { return 'kanban'; }
+      try { return ['table', 'timeline'].includes(localStorage.getItem(tasksViewKey)) ? 'timeline' : 'kanban'; } catch (e) { return 'kanban'; }
     },
     setView(v) {
-      this.view = v === 'table' ? 'table' : 'kanban';
+      this.view = v === 'timeline' ? 'timeline' : 'kanban';
       // trocar de visualização implica estar nas tarefas
       if (this.activeView !== 'tasks') this.setActiveView('tasks');
       try { localStorage.setItem(tasksViewKey, this.view); } catch (e) { /* ignore */ }
@@ -602,7 +660,7 @@ export default {
       try { return JSON.parse(localStorage.getItem(viewKey) || '{}') || {}; } catch (e) { return {}; }
     },
     setActiveView(v) {
-      this.activeView = ['dashboard', 'extensions'].includes(v) ? v : 'tasks';
+      this.activeView = VIEWS.includes(v) ? v : 'tasks';
       if (!this.activeVault) return;
       try {
         const map = this.readViewMap();
@@ -613,7 +671,7 @@ export default {
     restoreView() {
       const map = this.readViewMap();
       const v = map[this.activeVault];
-      this.activeView = ['dashboard', 'extensions'].includes(v) ? v : 'tasks';
+      this.activeView = VIEWS.includes(v) ? v : 'tasks';
     },
     distinctValues(name) {
       const seen = new Set();
@@ -771,6 +829,7 @@ export default {
         this.pullError = null; // estado do vault anterior não vaza pro novo
         // roster + notificações (best-effort — não bloqueiam o board)
         try { this.users = (await getUsers()) || []; } catch (e) { this.users = []; }
+        await this.loadMilestones();
         try { this.notifications = (await getNotifications()) || []; } catch (e) { this.notifications = []; }
         this.startAutoPull();
       } catch (e) {
@@ -968,7 +1027,7 @@ export default {
       try {
         const res = await syncPull(this.pullStrategyForApi());
         if (this.handlePullResult(res)) {
-          const tasks = await listTasks();
+          const [tasks] = await Promise.all([listTasks(), this.loadMilestones()]);
           this.tasks = Array.isArray(tasks) ? tasks : [];
         }
       } catch (e) { /* rede/servidor fora — silencioso */ }
@@ -1010,13 +1069,32 @@ export default {
       if (!this.config) return this.bootstrap();
       this.loading = true;
       try {
-        const tasks = await listTasks();
+        const [tasks] = await Promise.all([listTasks(), this.loadMilestones()]);
         this.tasks = Array.isArray(tasks) ? tasks : [];
       } catch (e) {
         this.notify(e.message, 'error');
       } finally {
         this.loading = false;
       }
+    },
+    async loadMilestones() {
+      try { this.milestones = (await listMilestones()) || []; } catch (e) { this.milestones = []; }
+    },
+    // 1º milestone cria a prop de vínculo no schema → recarrega a config junto
+    async onMilestonesChanged(res) {
+      if (res && res.warning) this.notify(res.warning, 'error');
+      if (res && res.schemaChanged) await this.onConfigChanged();
+      else await this.reload();
+    },
+    openMilestone(id) {
+      this.milestoneFocus = { id };
+      this.setActiveView('milestones');
+    },
+    // criar tarefa já preenchida (ex.: vinculada a um milestone)
+    openCreateWith(prefill) {
+      this.peekHistoryHash = '';
+      this.editingTask = prefill || null;
+      this.peekOpen = true;
     },
     openCreate() {
       this.peekHistoryHash = '';

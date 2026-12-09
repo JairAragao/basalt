@@ -15,6 +15,7 @@ const matter = require('gray-matter');
 
 const config = require('./config');
 const tasksRepo = require('./tasks-repo');
+const milestonesRepo = require('./milestones-repo');
 const git = require('./git');
 const plugins = require('./plugins');
 const { describeChanges } = require('./commit-msg');
@@ -31,57 +32,6 @@ function boardFile() {
 function schemaFile() {
   return path.join(config.CONFIG_DIR, 'schema.json');
 }
-function dashboardFile() {
-  return path.join(config.CONFIG_DIR, 'dashboard.json');
-}
-
-// Sanitiza a config do dashboard (estrutural). Semântica (props órfãs etc.) é
-// self-healed pelo motor de agregação no front. Whitelist de campos → sem lixo.
-const CHART_TYPES = new Set(['kpi', 'bar', 'line', 'pie']);
-const CHART_AGGS = new Set(['count', 'sum', 'avg', 'leadtime']);
-const CHART_BASES = new Set(['all', 'created', 'completed', 'open']);
-const CHART_BUCKETS = new Set(['day', 'week', 'month']);
-const CHART_SORTS = new Set(['value', 'label', 'sequence']);
-function sanitizeDashboard(raw) {
-  const rawCharts = raw && Array.isArray(raw.charts) ? raw.charts : [];
-  const charts = [];
-  const seen = new Set();
-  rawCharts.forEach((c, i) => {
-    if (!c || typeof c !== 'object') return;
-    const type = CHART_TYPES.has(c.type) ? c.type : 'bar';
-    let id = typeof c.id === 'string' && c.id.trim() ? c.id.trim() : `c${i}_${crypto.randomBytes(3).toString('hex')}`;
-    if (seen.has(id)) id = `${id}_${i}`;
-    seen.add(id);
-    const w = Math.min(12, Math.max(1, parseInt(c.w, 10) || (type === 'kpi' ? 3 : 6)));
-    const measure = c.measure && typeof c.measure === 'object' ? c.measure : {};
-    const out = {
-      id,
-      type,
-      title: typeof c.title === 'string' ? c.title.slice(0, 120) : '',
-      w,
-      measure: {
-        agg: CHART_AGGS.has(measure.agg) ? measure.agg : 'count',
-        prop: typeof measure.prop === 'string' ? measure.prop : null,
-      },
-      basis: CHART_BASES.has(c.basis) ? c.basis : 'all',
-    };
-    if (type === 'bar' || type === 'pie') {
-      out.dim = typeof c.dim === 'string' ? c.dim : null;
-      out.sort = CHART_SORTS.has(c.sort) ? c.sort : 'value';
-      out.dir = c.dir === 'asc' ? 'asc' : 'desc';
-      out.limit = Number.isInteger(c.limit) && c.limit > 0 ? c.limit : null;
-      if (type === 'bar') out.orientation = c.orientation === 'vertical' ? 'vertical' : 'horizontal';
-    }
-    if (type === 'line') {
-      out.dateProp = typeof c.dateProp === 'string' ? c.dateProp : 'created_at';
-      out.bucket = CHART_BUCKETS.has(c.bucket) ? c.bucket : 'day';
-      out.basis = out.dateProp === 'completed_at' ? 'completed' : 'created';
-    }
-    charts.push(out);
-  });
-  return { charts };
-}
-
 function statusFor(err) {
   const m = err.message || '';
   if (/validação|id inválido|id fora|não encontrada|já existe/i.test(m)) return 400;
@@ -461,6 +411,84 @@ router.delete('/tasks/:id', async (req, res) => {
     schedulePush();
     await gcOrphanAssets(before, null); // tarefa apagada → limpa capa/ícone órfãos
     res.json(withWarning({ id }, warning));
+  } catch (err) { fail(res, err); }
+});
+
+// ── Milestones (metas com prazo; tarefas apontam via prop type 'milestone') ───
+function milestonePropKeys() {
+  const props = (config.schema && config.schema.properties) || {};
+  return Object.keys(props).filter((k) => props[k] && props[k].type === 'milestone');
+}
+
+router.get('/milestones', (req, res) => {
+  try { res.json(milestonesRepo.list()); } catch (err) { fail(res, err); }
+});
+
+router.post('/milestones', async (req, res) => {
+  try {
+    const actor = await gitActor();
+    let created;
+    let schemaTouched = false;
+    const warning = await commitAwaitedWrite(
+      () => {
+        created = milestonesRepo.create(req.body || {}, actor);
+        // 1º milestone do vault: cria a propriedade de vínculo nas tarefas.
+        if (!milestonePropKeys().length) {
+          const schema = JSON.parse(fs.readFileSync(schemaFile(), 'utf8'));
+          const key = schema.properties && schema.properties.milestone ? 'milestone_ref' : 'milestone';
+          schema.properties = { ...(schema.properties || {}), [key]: { type: 'milestone', label: 'Milestone' } };
+          writeJsonAtomic(schemaFile(), schema);
+          config.reload();
+          schemaTouched = true;
+        }
+      },
+      () => git.commitPaths(
+        [created.file, schemaTouched ? schemaFile() : null],
+        `milestone: criada "${(req.body && req.body.titulo) || created.id}"`
+      )
+    );
+    schedulePush();
+    res.status(201).json(withWarning({ ...milestonesRepo.get(created.id), schemaChanged: schemaTouched }, warning));
+  } catch (err) { fail(res, err); }
+});
+
+router.put('/milestones/:id', async (req, res) => {
+  try {
+    const id = req.params.id;
+    const actor = await gitActor();
+    let file;
+    const warning = await commitAwaitedWrite(
+      () => { ({ file } = milestonesRepo.update(id, req.body || {}, actor)); },
+      () => git.commitPaths([file], `milestone: "${milestonesRepo.get(id).titulo || id}" atualizada`)
+    );
+    schedulePush();
+    res.json(withWarning(milestonesRepo.get(id), warning));
+  } catch (err) { fail(res, err); }
+});
+
+// Excluir desvincula as tarefas (a chave some do frontmatter) no mesmo commit.
+router.delete('/milestones/:id', async (req, res) => {
+  try {
+    const id = req.params.id;
+    const before = milestonesRepo.get(id);
+    const keys = milestonePropKeys();
+    let file;
+    let changed = [];
+    const warning = await commitAwaitedWrite(
+      () => {
+        ({ file } = milestonesRepo.remove(id));
+        changed = migrateTasks((data) => {
+          const hit = keys.filter((k) => data[k] === id);
+          if (!hit.length) return null;
+          const next = { ...data };
+          hit.forEach((k) => { delete next[k]; });
+          return next;
+        });
+      },
+      () => git.commitPaths([file, ...changed], `milestone: excluída "${before.titulo || id}"${changed.length ? ` (${changed.length} tarefa(s) desvinculada(s))` : ''}`)
+    );
+    schedulePush();
+    res.json(withWarning({ id, unlinked: changed.length }, warning));
   } catch (err) { fail(res, err); }
 });
 
@@ -855,32 +883,6 @@ router.get('/history', async (req, res) => {
   } catch (err) { fail(res, err); }
 });
 
-// ── Dashboard (config/dashboard.json no vault — gráficos do usuário) ──────────
-// GET /dashboard -> { charts:[...] } (default {charts:[]} se o arquivo não existe;
-// NÃO cria o arquivo — só é escrito no primeiro PUT).
-router.get('/dashboard', (req, res) => {
-  try {
-    let data = { charts: [] };
-    try {
-      data = JSON.parse(fs.readFileSync(dashboardFile(), 'utf8'));
-    } catch { /* ausente/ilegível → default vazio */ }
-    res.json(sanitizeDashboard(data));
-  } catch (err) { fail(res, err); }
-});
-
-// PUT /dashboard { charts:[...] } -> grava, commita e devolve a versão saneada.
-router.put('/dashboard', async (req, res) => {
-  try {
-    const clean = sanitizeDashboard(req.body || {});
-    const warning = await commitAwaitedWrite(
-      () => { writeJsonAtomic(dashboardFile(), clean); },
-      () => git.commitPaths([dashboardFile()], `dashboard: ${clean.charts.length} gráfico(s)`)
-    );
-    schedulePush();
-    res.json(withWarning(clean, warning));
-  } catch (err) { fail(res, err); }
-});
-
 // ── Migração genérica: aplica transform(data)->dataNova|null em cada tarefa ───
 // Usa ATOMIC_writeTask (sem validar) — durante migração os dados podem violar o
 // schema novo transitoriamente (ex.: propriedade required recém-adicionada).
@@ -924,7 +926,7 @@ router.put('/board/status', async (req, res) => {
     const warning = await commitAwaitedWrite(
       () => {
         const board = JSON.parse(fs.readFileSync(boardFile(), 'utf8'));
-        board.statusGroups = statusGroups;
+        board.statusGroups = mergeStageDescriptions(statusGroups, board.statusGroups, rn);
         if (doneGroupId !== undefined) board.doneGroupId = doneGroupId;
         writeJsonAtomic(boardFile(), board);
         if (rn.length) {
@@ -951,9 +953,39 @@ function validateStatusGroups(groups) {
       const id = ((s && s.id) || '').trim();
       if (!id) throw new Error('validação: etapa sem nome');
       if (seen.has(id)) throw new Error(`validação: etapa duplicada "${id}"`);
+      if (s.description !== undefined && s.description !== null && typeof s.description !== 'string') {
+        throw new Error(`validação: descrição da etapa "${id}" deve ser texto`);
+      }
       seen.add(id);
     }
   }
+}
+
+// Descrição da etapa: chave ausente no payload preserva a gravada (casando
+// renames), '' limpa. Cliente antigo que não conhece o campo não apaga o texto.
+function mergeStageDescriptions(groups, prevGroups, renames) {
+  const prev = new Map();
+  for (const g of prevGroups || []) {
+    for (const s of (g && g.stages) || []) {
+      if (s && typeof s.description === 'string' && s.description.trim()) prev.set(s.id, s.description);
+    }
+  }
+  const renamedFrom = new Map((renames || []).map((r) => [r.to, r.from]));
+  return groups.map((g) => ({
+    ...g,
+    stages: g.stages.map((s) => {
+      const out = { ...s };
+      if (!('description' in s)) {
+        const old = prev.get(s.id) ?? prev.get(renamedFrom.get(s.id));
+        if (old) out.description = old;
+      } else if (typeof s.description === 'string' && s.description.trim()) {
+        out.description = s.description.trim();
+      } else {
+        delete out.description;
+      }
+      return out;
+    }),
+  }));
 }
 
 // ── Editor de FILTROS do board ───────────────────────────────────────────────

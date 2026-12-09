@@ -109,6 +109,7 @@
 </template>
 
 <script>
+import { unref } from 'vue';
 // Select de STATUS estilo Notion: etapas agrupadas pela etapa macro (separador),
 // com edição inline (cor, renomear, mover, excluir, adicionar). Persiste via o pai
 // (emit 'save-status' { statusGroups, renames }), que chama PUT /board/status.
@@ -137,7 +138,7 @@ export default {
     };
   },
   computed: {
-    tasksList() { const i = this.injectedTasks; return (i && i.value) ? i.value : []; },
+    tasksList() { return unref(this.injectedTasks) || []; },
     stageCount() { return this.groupsLocal.reduce((n, g) => n + g.stages.length, 0); },
     showSearch() { return this.stageCount >= 8; },
     groups() { return (this.config.board && this.config.board.statusGroups) || []; },

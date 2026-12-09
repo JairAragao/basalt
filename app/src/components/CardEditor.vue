@@ -1,53 +1,56 @@
 <template>
   <div class="flex h-full flex-col">
-    <div class="flex-1 overflow-y-auto pr-1">
-      <p class="mb-3 text-[12px] text-muted">Escolha o que aparece na face do cartão, antes de abrir.</p>
-
-      <div class="mb-5">
-        <div class="mb-2 text-[12px] font-medium text-faint">Etiquetas no cartão</div>
-        <label
-          v-for="p in toggleProps"
-          :key="p.key"
-          class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-ink-700"
-        >
-          <input type="checkbox" class="accent-accent" :checked="fields.includes(p.key)" @change="toggleField(p.key)" />
-          <span class="text-[13px] text-txt">{{ p.label }}</span>
-          <span class="text-[11px] text-faint">{{ p.key }}</span>
-        </label>
-        <p v-if="!toggleProps.length" class="px-2 text-[12px] text-faint">Sem propriedades.</p>
-      </div>
-
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <div class="mb-1.5 text-[12px] font-medium text-faint">Subtítulo (rodapé do card)</div>
-          <Dropdown :value="subtitle" :options="propOptions" placeholder="nenhum" clearable @input="(v) => (subtitle = v || '')" />
+    <div class="thin-scroll min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+      <section class="set-card overflow-hidden">
+        <div class="set-card-title">Aparência</div>
+        <div class="set-row">
+          <div class="min-w-0 flex-1">
+            <div class="set-row-label">Subtítulo</div>
+            <div class="set-row-hint">Texto pequeno no rodapé do cartão.</div>
+          </div>
+          <Dropdown :value="subtitle" :options="propOptions" placeholder="Nenhum" clearable class="w-56" @input="(v) => (subtitle = v || '')" />
         </div>
-        <div>
-          <div class="mb-1.5 text-[12px] font-medium text-faint">Destaque (badge)</div>
-          <Dropdown :value="badge" :options="badgeOptions" placeholder="nenhum" clearable @input="(v) => (badge = v || '')" />
+        <div class="set-row">
+          <div class="min-w-0 flex-1">
+            <div class="set-row-label">Destaque</div>
+            <div class="set-row-hint">Badge no canto do cartão.</div>
+          </div>
+          <Dropdown :value="badge" :options="badgeOptions" placeholder="Nenhum" clearable class="w-56" @input="(v) => (badge = v || '')" />
         </div>
-      </div>
+      </section>
 
-      <p v-if="error" class="mt-3 text-[12px] text-red-300">{{ error }}</p>
+      <section class="set-card overflow-hidden">
+        <div class="set-card-title">
+          Etiquetas no cartão
+          <span class="ml-auto font-normal normal-case tracking-normal text-faint">{{ fields.length }} visíveis</span>
+        </div>
+        <div v-for="p in toggleProps" :key="p.key" class="set-row !min-h-[44px] transition-colors hover:bg-ink-800/60">
+          <div class="flex min-w-0 flex-1 items-baseline gap-2">
+            <span class="truncate text-[13px]" :class="fields.includes(p.key) ? 'text-txt' : 'text-muted'">{{ p.label }}</span>
+            <span class="truncate font-mono text-[11px] text-faint/70">{{ p.key }}</span>
+          </div>
+          <Toggle :model-value="fields.includes(p.key)" @update:model-value="toggleField(p.key)" />
+        </div>
+        <p v-if="!toggleProps.length" class="px-4 py-3 text-[12.5px] text-faint">Sem propriedades.</p>
+      </section>
     </div>
 
-    <div class="mt-3 flex flex-shrink-0 justify-end gap-2 border-t border-ink-500 pt-3">
-      <button
-        class="rounded-md bg-accent px-3.5 py-1.5 text-[13px] font-medium text-ink-900 hover:brightness-110 disabled:opacity-50"
-        :disabled="saving"
-        @click="save"
-      >{{ saving ? 'Salvando…' : 'Salvar' }}</button>
+    <div class="mt-3 flex flex-shrink-0 items-center gap-3 border-t border-ink-500 pt-3">
+      <span v-if="error" class="flex-1 truncate text-[12px] text-red-300" :title="error">{{ error }}</span>
+      <div v-else class="flex-1"></div>
+      <button class="btn-primary" :disabled="saving" @click="save">{{ saving ? 'Salvando…' : 'Salvar cartão' }}</button>
     </div>
   </div>
 </template>
 
 <script>
 import Dropdown from './Dropdown.vue';
+import Toggle from './Toggle.vue';
 import { saveCard } from '../api';
 
 export default {
   name: 'CardEditor',
-  components: { Dropdown },
+  components: { Dropdown, Toggle },
   props: { config: { type: Object, required: true } },
   data() {
     const card = (this.config.board && this.config.board.card) || {};

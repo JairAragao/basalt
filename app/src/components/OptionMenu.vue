@@ -64,6 +64,7 @@
 </template>
 
 <script>
+import { unref } from 'vue';
 import { PALETTE, colorFor } from '../palette';
 
 const W = 240; // largura do painel (w-60)
@@ -93,7 +94,7 @@ export default {
   computed: {
     autoColor() { return colorFor(this.option); },
     usageCount() {
-      const tasks = (this.injectedTasks && this.injectedTasks.value) || [];
+      const tasks = unref(this.injectedTasks) || [];
       const key = this.propKey;
       if (!key) return 0;
       const target = this.countValue != null ? this.countValue : this.option;

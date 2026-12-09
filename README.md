@@ -36,7 +36,7 @@ vira um commit git descritivo, automaticamente.
   por formulário (`.env` local), execução com **log ao vivo**. Ex.: importador do Notion.
 - **Imagens no corpo do card** — cole (Ctrl+V), arraste-e-solte ou use `/imagem`; o arquivo
   sobe pro vault (`assets/`), é referenciado no `.md` (`![](…)`) e renderiza no editor.
-- **Kanban + tabela** — grupos macro × etapas, drag and drop, ordenação por qualquer
+- **Kanban + timeline** — grupos macro × etapas, drag and drop, ordenação por qualquer
   propriedade, filtros editáveis, colunas coloridas. Etapas podem ser renomeadas/
   recoloridas/adicionadas direto no board.
 - **Peek estilo Notion** — modos side / center / full, editor de corpo rich-text (TipTap)
@@ -51,9 +51,10 @@ vira um commit git descritivo, automaticamente.
   a identidade vem do git.
 - **Notificações por pull** — depois de um pull, commits de outros autores em tarefas
   sob sua responsabilidade viram notificações locais.
-- **Dashboard de relatórios** *(novo no 0.5.0)* — contagens de criadas / finalizadas /
-  abertas, lead time médio, série temporal criadas×finalizadas e quebras por usuário e
-  por qualquer propriedade enum. Agregação 100% no cliente.
+- **Dashboard** — painel fixo: em aberto, entradas, saídas, saldo do backlog, atrasadas e
+  lead time (com comparação ao período anterior), gráfico entradas×saídas, retrato por
+  status e etapa, resumo dos milestones, tarefas atrasadas/paradas e abertas por
+  responsável. Agregação 100% no cliente.
 - **Semântica de conclusão** *(novo no 0.5.0)* — marque um grupo de status como grupo
   de "conclusão"; o engine carimba `completed_at` / `completed_by` automaticamente
   quando a tarefa entra nele (e limpa quando sai). Campos de auditoria, nunca editáveis

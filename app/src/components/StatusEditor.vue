@@ -49,6 +49,7 @@
           class="min-h-[8px] space-y-1.5"
         >
           <template #item="{ element: stage, index: si }">
+            <div>
             <div class="flex items-center gap-2">
               <span
                 class="stage-handle grid h-7 w-5 flex-shrink-0 cursor-grab place-items-center text-faint hover:text-muted active:cursor-grabbing"
@@ -94,6 +95,16 @@
 
               <button
                 type="button"
+                class="icon-btn h-7 w-7 flex-shrink-0"
+                :class="stage.description ? '!text-accent' : ''"
+                :title="stage.description ? 'Editar descrição da etapa' : 'Adicionar descrição (instruções de quando mover pra cá)'"
+                @click="stage._descOpen = !stage._descOpen"
+              >
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" class="h-3.5 w-3.5"><path d="M4 5h12M4 9h12M4 13h7" stroke-linecap="round" /></svg>
+              </button>
+
+              <button
+                type="button"
                 class="icon-btn h-7 w-7 flex-shrink-0 disabled:opacity-30"
                 title="Remover etapa"
                 :disabled="grp.stages.length <= 1"
@@ -101,6 +112,14 @@
               >
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" class="h-3.5 w-3.5"><path d="M6 6l8 8M14 6l-8 8" stroke-linecap="round" /></svg>
               </button>
+            </div>
+            <textarea
+              v-if="stage._descOpen"
+              v-model="stage.description"
+              rows="3"
+              class="field mb-1 ml-[64px] mt-1.5 block w-[calc(100%-64px)] resize-y text-[12.5px] leading-relaxed"
+              placeholder="Quando uma tarefa deve vir pra esta etapa? Critérios de entrada e saída: a IA usa isso pra decidir se move ou não."
+            ></textarea>
             </div>
           </template>
         </draggable>
@@ -117,11 +136,11 @@
       </template>
     </draggable>
 
-    <div class="flex flex-shrink-0 items-center gap-3 border-t border-ink-500 pt-3">
+    <div class="mt-3 flex flex-shrink-0 items-center gap-3 border-t border-ink-500 pt-3">
       <span v-if="error" class="flex-1 truncate text-[12px] text-red-300" :title="error">{{ error }}</span>
       <span v-else class="flex-1"></span>
       <button
-        class="rounded-md bg-accent px-3.5 py-1.5 text-[13px] font-medium text-ink-900 hover:brightness-110 disabled:opacity-50"
+        class="btn-primary"
         :disabled="saving"
         @click="save"
       >{{ saving ? 'Salvando…' : 'Salvar status' }}</button>
@@ -155,6 +174,7 @@
 </template>
 
 <script>
+import { unref } from 'vue';
 import draggable from 'vuedraggable';
 import { saveStatus } from '../api';
 import { PALETTE, DEFAULT_COLOR } from '../palette';
@@ -183,8 +203,7 @@ export default {
   },
   computed: {
     tasksList() {
-      const i = this.injectedTasks;
-      return (i && i.value) ? i.value : [];
+      return unref(this.injectedTasks) || [];
     },
     // etapas que podem receber as tarefas (todas menos a que está sendo excluída)
     reassignTargets() {
@@ -224,6 +243,8 @@ export default {
           _originalId: s.id, // id antes da edição (p/ rename)
           label: s.label != null ? s.label : s.id,
           color: s.color || DEFAULT_COLOR,
+          description: s.description || '',
+          _descOpen: false,
         })),
       }));
     },
@@ -252,7 +273,7 @@ export default {
       this.doneGroupId = this.doneGroupId === id ? null : id;
     },
     addStage(grp) {
-      grp.stages.push({ _uid: nextUid(), _originalId: null, label: '', color: DEFAULT_COLOR });
+      grp.stages.push({ _uid: nextUid(), _originalId: null, label: '', color: DEFAULT_COLOR, description: '', _descOpen: false });
     },
     removeStage(grp, idx) {
       if (grp.stages.length <= 1) return;
@@ -297,7 +318,7 @@ export default {
         label: (g.label || '').trim() || g.id,
         stages: g.stages.map((s) => {
           const label = s.label.trim();
-          return { id: label, label, color: s.color };
+          return { id: label, label, color: s.color, description: (s.description || '').trim() };
         }),
       }));
 

@@ -32,7 +32,7 @@
   /* input/select/textarea padrão */
   .field {
     @apply w-full rounded-md bg-ink-700 border border-ink-500 px-2.5 py-1.5
-           text-sm text-txt outline-none transition-colors;
+           text-[13px] leading-5 text-txt outline-none transition-colors;
   }
   .field:focus { @apply border-accent; }
   .field::placeholder { @apply text-faint; }
@@ -44,6 +44,28 @@
   .pill {
     @apply inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium;
   }
+
+  /* botões e blocos padrão das Configurações (mesma altura/tipo em todas as abas) */
+  .btn-primary {
+    @apply inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-[13px] font-medium text-ink-900
+           transition hover:brightness-110 disabled:opacity-50;
+  }
+  .btn-secondary {
+    @apply inline-flex h-8 items-center gap-1.5 rounded-md border border-ink-500 px-3 text-[13px] text-muted
+           transition-colors hover:border-ink-line hover:text-txt disabled:opacity-50;
+  }
+  .set-card {
+    @apply rounded-lg border border-ink-500 bg-ink-850;
+  }
+  .set-card-title {
+    @apply flex items-center gap-2 border-b border-ink-500/70 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-faint;
+  }
+  .set-row {
+    @apply flex min-h-[52px] items-center gap-6 border-t border-ink-500/60 px-4 py-2.5;
+  }
+  .set-row:first-child { @apply border-t-0; }
+  .set-row-label { @apply text-[13px] text-txt; }
+  .set-row-hint { @apply mt-0.5 text-[12px] leading-snug text-faint; }
 
   .icon-btn {
     @apply inline-flex items-center justify-center rounded-md text-muted

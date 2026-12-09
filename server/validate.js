@@ -232,4 +232,4 @@ function validatePropertySpec(key, spec) {
   return null;
 }
 
-module.exports = { validateTask, genId, validatePropertySpec };
+module.exports = { validateTask, genId, validatePropertySpec, slugify };
