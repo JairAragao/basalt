@@ -3,6 +3,35 @@
 Todas as mudanças relevantes do Basalt estão documentadas aqui. O formato segue o
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); as versões seguem semver.
 
+## [Não lançado]
+
+## [0.15.0] - 2026-12-09
+
+### Adicionado
+
+- **Descrição por etapa** do kanban (`description` no `board.json`). Editável no editor de Status (botão de linhas ao lado da etapa) e no menu ⋮ da coluna; aparece como ícone ⓘ com tooltip no header. Serve de critério de entrada pra quem move tarefas, inclusive IA. Payload sem o campo preserva a descrição gravada (inclusive em rename); `''` limpa.
+- **Milestones**: metas com prazo (módulo, funcionalidade, entrega) em `milestones/<id>.md` no vault (frontmatter `titulo`, `status` planejado|em_andamento|concluido|cancelado, `inicio`, `prazo`, `cor`, `responsavel`; corpo = descrição). Novo item na sidebar com lista (filtro por status, % de conclusão, barra por grupo macro, prazo atrasado/perto) e detalhe (edição inline, tarefas agrupadas por grupo, vincular/desvincular, criar tarefa já vinculada). Novo tipo de propriedade `milestone`, criado sozinho no 1º milestone. Excluir milestone desvincula as tarefas no mesmo commit. API: `GET|POST /milestones`, `PUT|DELETE /milestones/:id`.
+- **Timeline** no lugar da visão em Tabela: milestones como faixas início→prazo com % de conclusão, tarefas vinculadas abaixo (criação → conclusão, prazo ou hoje, na cor da etapa), grupo "Sem milestone" recolhido, zoom Semana/Mês/Trimestre, linha de hoje, prazo da tarefa escolhido entre as props de data e losango vermelho no prazo vencido. Clique na tarefa abre o peek; no milestone, abre o detalhe dele. Preferência salva em `basalt.timeline`; quem estava na Tabela cai na Timeline.
+
+### Alterado
+
+- **Sidebar por seções** (Visualizações: Dashboard, Milestones, Kanban, Timeline; Ferramentas: Extensões), com contador de tarefas abertas, milestones ativos e alerta de milestone atrasado. Header mostra o título da página e a contagem de tarefas filtradas; ordenação só aparece no Kanban.
+- **Dashboard fixo** no lugar do dashboard configurável: KPIs (em aberto, entradas, saídas, saldo do backlog, atrasadas, lead time) comparados ao período anterior, gráfico entradas×saídas (dia/semana/mês conforme o período), retrato por status e etapa com atrasadas por etapa, resumo dos milestones ativos (progresso, prazo, tarefas vencidas), lista de atrasadas e de paradas há +14 dias (clique abre o peek) e abertas por responsável. Prazo da tarefa = o mesmo escolhido na Timeline.
+- **Configurações redesenhadas**: menu lateral agrupado (Board, Sistema), cabeçalho com título e descrição por aba, switches (liga/desliga) no lugar de checkbox em Filtros, Cartão, Propriedades e no peek, linhas de configuração e botões com o mesmo tamanho em todas as abas. Aba Atualizações com a versão em destaque e as novidades numa linha do tempo (tipo de mudança colorido, versões antigas recolhidas).
+- **Telas menores de PC**: filtros e ordenação saíram do header pra uma barra própria que quebra linha, e as ações (sync, notificações, Nova tarefa) ficam sempre visíveis. Dashboard empilha os blocos abaixo de 1280px, datas do milestone em coluna única.
+
+### Removido
+
+- Visão em **Tabela** (`TableView.vue`), substituída pela Timeline.
+- Dashboard configurável (builder de gráficos, arrastar/redimensionar, `config/dashboard.json`, rotas `GET|PUT /dashboard`, componentes `ChartCard`, `ChartBuilder`, `UplotChart`, `BarList`, `PieChart` e a dependência `uplot`). Um `dashboard.json` que já exista no vault só deixa de ser lido.
+
+### Corrigido
+
+- Digitar na busca de um `Dropdown` disparava o `@input` do pai com o evento nativo (ex.: filtros da topbar recebiam `[object InputEvent]`). O componente agora declara `emits`.
+- Valores injetados (`basaltUsers`, `basaltTasks`) eram lidos com `.value`, mas o Vue 3.5 já os desembrulha no Options API: nome de usuário no card, contagem de tarefas ao excluir etapa e uso de opção no OptionMenu caíam no vazio. Trocado por `unref`.
+- Botão de recolher a sidebar e sino de notificações apareciam por cima do modal de Configurações e do peek.
+- Timeline abria fora de hoje quando as tarefas chegavam depois dos milestones.
+
 ## [0.14.4] - 2026-08-03
 
 ### Corrigido

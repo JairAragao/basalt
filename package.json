@@ -1,6 +1,6 @@
 {
   "name": "basalt",
-  "version": "0.14.4",
+  "version": "0.15.0",
   "private": true,
   "description": "Basalt — kanban git-native. Tarefas em markdown, versionadas no git. Local-first, dark.",
   "license": "MIT",
@@ -46,7 +46,6 @@
     "simple-git": "^3.25.0",
     "tippy.js": "^6.3.7",
     "tiptap-markdown": "^0.8.10",
-    "uplot": "^1.6.32",
     "vue": "^3.5.13",
     "vue3-emoji-picker": "^1.1.8",
     "vuedraggable": "^4.1.0"
