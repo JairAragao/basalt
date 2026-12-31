@@ -5,6 +5,12 @@ Todas as mudanças relevantes do Basalt estão documentadas aqui. O formato segu
 
 ## [Não lançado]
 
+## [0.15.1] - 2026-12-31
+
+### Alterado
+
+- **Arrastar cartão no quadro ficou mais visual**: o cartão levanta ao ser pego e segue o mouse, um espaço tracejado marca onde ele vai cair, os vizinhos abrem espaço e ele assenta ao soltar. O texto do quadro não fica mais selecionado durante o arrasto. Quem usa o sistema com movimento reduzido não vê a rotação nem a animação de assentar.
+
 ## [0.15.0] - 2026-12-09
 
 ### Adicionado
