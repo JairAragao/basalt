@@ -142,11 +142,17 @@
                 <draggable
                   :list="visibleOf(col.id)"
                   :group="{ name: 'tasks' }"
-                  :animation="160"
+                  :animation="220"
+                  easing="cubic-bezier(0.2, 0.8, 0.2, 1)"
+                  :force-fallback="true"
+                  :fallback-on-body="true"
+                  :fallback-tolerance="5"
                   item-key="id"
                   ghost-class="board-ghost"
-                  drag-class="board-drag"
+                  fallback-class="board-drag"
                   class="flex min-h-[24px] flex-1 flex-col gap-2 p-1"
+                  @start="onCardDragStart"
+                  @end="onCardDragEnd"
                   @change="(evt) => onChange(evt, col.id)"
                 >
                   <template #item="{ element: task }">
@@ -383,6 +389,19 @@ export default {
         return 0;
       });
     },
+    // com o fallback do Sortable o arrasto é por mouse: sem isto o texto do
+    // quadro fica selecionado enquanto o cartão se move
+    onCardDragStart() {
+      document.body.classList.add('basalt-card-dragging');
+    },
+    // cartão solto: marca o elemento pra animação de "assentar" (só visual)
+    onCardDragEnd(evt) {
+      document.body.classList.remove('basalt-card-dragging');
+      const el = evt && evt.item;
+      if (!el || !el.classList) return;
+      el.classList.add('board-landed');
+      setTimeout(() => el.classList.remove('board-landed'), 360);
+    },
     async onChange(evt, targetColId) {
       if (!evt.added) return;
       const task = evt.added.element;
@@ -617,14 +636,42 @@ export default {
 </script>
 
 <style scoped>
+/* Arrastar cartão: o cartão levanta ao ser pego, um espaço tracejado marca o
+   destino, os vizinhos abrem espaço (animation do Sortable) e ele assenta ao soltar. */
 .board-ghost {
-  opacity: 0.4;
+  border: 1px dashed rgba(232, 135, 58, 0.7) !important;
+  background: rgba(232, 135, 58, 0.08) !important;
+  box-shadow: none !important;
 }
 .board-ghost > * {
-  border-style: dashed !important;
+  visibility: hidden;
 }
 .board-drag {
-  transform: rotate(1.5deg);
+  opacity: 0.97 !important;
+  cursor: grabbing !important;
+  border-color: rgba(232, 135, 58, 0.75) !important;
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(232, 135, 58, 0.25);
+  -webkit-backdrop-filter: blur(10px) brightness(0.55);
+  backdrop-filter: blur(10px) brightness(0.55);
+  rotate: 2.5deg;
+  scale: 1.03;
+  z-index: 9999;
+}
+:global(body.basalt-card-dragging),
+:global(body.basalt-card-dragging *) {
+  user-select: none !important;
+  cursor: grabbing !important;
+}
+.board-landed {
+  animation: board-land 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes board-land {
+  from { scale: 1.04; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5); }
+  to { scale: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-drag { rotate: none; scale: none; }
+  .board-landed { animation: none; }
 }
 /* coluna sendo arrastada (ghost do reorder de colunas) */
 .col-ghost {
